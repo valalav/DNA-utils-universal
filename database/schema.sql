@@ -8,10 +8,10 @@ CREATE EXTENSION IF NOT EXISTS btree_gin;
 -- Main profiles table with optimized structure
 CREATE TABLE ystr_profiles (
     id SERIAL PRIMARY KEY,
-    kit_number VARCHAR(20) UNIQUE NOT NULL,
-    name VARCHAR(100),
-    country VARCHAR(50),
-    haplogroup VARCHAR(50),
+    kit_number TEXT UNIQUE NOT NULL,
+    name TEXT,
+    country TEXT,
+    haplogroup TEXT,
 
     -- Store all STR markers as JSONB for flexibility and indexing
     markers JSONB NOT NULL,

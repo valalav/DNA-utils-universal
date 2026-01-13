@@ -251,3 +251,7 @@ load_log.txt
 
 # Private data
 private/
+
+# === AI CONTEXT (contains local config/creds) ===
+CLAUDE.md
+GEMINI.md

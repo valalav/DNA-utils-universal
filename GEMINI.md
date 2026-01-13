@@ -42,6 +42,15 @@ The system operates on a distributed **Hybrid Cloud-Local Mesh** architecture co
     *   **Legacy**: `ftdna-haplo-app` (Port 9003) -> Node.js
 *   **Network**: Connected to Oracle via **Netbird/WireGuard** Mesh (`netbird.service`).
 
+### **Node C: Prototype / Testing (Oracle VPS or Local)**
+*   **IP**: `192.168.10.220` (Current Active Testing Node)
+*   **Role**: Prototype Host (Frontend + Backend)
+*   **Status**: **PRIMARY TARGET** for current development.
+*   **Configuration**:
+    *   frontend -> `http://127.0.0.1:9005` (Local Backend)
+    *   backend -> Port 9005
+    *   haplo -> Port 9003
+
 **🚀 Request Lifecycle**:
 `User` -> `https://pystr.valalav.ru` -> `Oracle Nginx` -> `VPN (100.101.218.57)` -> `Proxmox CT 109 (Port 3000/9005)`
 
@@ -103,9 +112,26 @@ npm run build
 # Critical Copy Steps
 cp -r public .next/standalone/
 cp -r .next/static .next/standalone/.next/
-# Restart
-cd ..
-pm2 restart str-matcher-app
+### **Frontend Rebuild Protocol (Str-Matcher)**
+Due to dual-mode config (Standalone vs NPM Start), follow this safe protocol:
+
+1. **Rebuild**:
+   ```bash
+   cd str-matcher
+   npm run build
+   ```
+
+2. **Restart**:
+   ```bash
+   # If running as 'frontend' (npm start):
+   pm2 restart frontend
+   
+   # If running as 'str-matcher-app' (standalone ecosystem):
+   # You MUST copy static files first!
+   cp -r public .next/standalone/
+   cp -r .next/static .next/standalone/.next/
+   pm2 restart str-matcher-app
+   ```
 ```
 
 ### **Network Troubleshooting**

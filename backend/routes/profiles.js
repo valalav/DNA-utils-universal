@@ -30,6 +30,7 @@ const findMatchesSchema = Joi.object({
   markerCount: Joi.number().integer().valid(12, 25, 37, 67, 111).default(37),
   haplogroupFilter: Joi.string().allow('', null),
   includeSubclades: Joi.boolean().default(false),
+  majorHaploOnly: Joi.boolean().default(false),  // NEW: filter by major haplogroup
   useCache: Joi.boolean().default(true)
 });
 
@@ -201,7 +202,8 @@ router.get('/export/matches/:kitNumber',
     const options = {
       maxDistance: req.query.maxDistance ? parseInt(req.query.maxDistance) : 25,
       markerCount: req.query.markerCount ? parseInt(req.query.markerCount) : 37,
-      useCache: req.query.refresh !== 'true'
+      useCache: req.query.refresh !== 'true',
+      haplogroupFilter: req.query.haplogroupFilter !== undefined ? (req.query.haplogroupFilter || null) : undefined
     };
 
     const exportData = await matchingService.exportMatches(kitNumber, options);

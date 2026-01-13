@@ -2,11 +2,19 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 const BACKEND_URL = process.env.BACKEND_API_URL || 'http://192.168.10.170:9005'
+const HAPLO_URL = process.env.HAPLO_API_URL || 'http://192.168.10.170:9003'
 
 export async function middleware(request: NextRequest) {
   // Обрабатываем только запросы к /api/*
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const path = request.nextUrl.pathname // оставляем /api/admin/keys как есть
+
+    // Route haplogroup-related requests to haplogroup service (port 9003)
+    const isHaploRequest = path.startsWith('/api/haplogroup') ||
+                           path.startsWith('/api/autocomplete') ||
+                           path.startsWith('/api/path/') ||
+                           path.startsWith('/api/tree/')
+    const targetUrl = isHaploRequest ? HAPLO_URL : BACKEND_URL
 
     // Извлекаем ключ из query параметров (пробуем разные имена)
     const apiKeyFromQuery = request.nextUrl.searchParams.get('_t') || // token
@@ -19,7 +27,11 @@ export async function middleware(request: NextRequest) {
     const searchString = searchParams.toString()
 
     const fullPath = searchString ? `${path}?${searchString}` : path
-    const backendUrl = `${BACKEND_URL}${fullPath}` // без слэша, т.к. path уже начинается с /
+    const backendUrl = `${targetUrl}${fullPath}` // без слэша, т.к. path уже начинается с /
+
+    console.log(`[Middleware] Proxying ${path} to ${backendUrl} (isHaplo: ${isHaploRequest})`);
+    console.log(`[Middleware] Incoming Headers: X-API-Key=${request.headers.get('x-api-key') ? 'PRESENT' : 'MISSING'}`);
+
 
     try {
       // Копируем заголовки
@@ -77,6 +89,9 @@ export async function middleware(request: NextRequest) {
         headers,
         body: body || undefined,
       })
+
+      console.log(`[Middleware] Backend Response: ${response.status}`);
+
 
       const data = await response.text()
 

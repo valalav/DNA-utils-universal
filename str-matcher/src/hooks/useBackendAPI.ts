@@ -51,6 +51,18 @@ export const useBackendAPI = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Helper to get headers with API Key
+  const getHeaders = useCallback(() => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const apiKey = process.env.NEXT_PUBLIC_API_KEY;
+    if (apiKey) {
+      headers['X-API-Key'] = apiKey;
+    }
+    return headers;
+  }, []);
+
   const findMatches = useCallback(async (params: BackendSearchParams): Promise<STRMatch[]> => {
     setLoading(true);
     setError(null);
@@ -78,9 +90,7 @@ export const useBackendAPI = () => {
 
       const response = await fetch(`${API_URL}/profiles/find-matches`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: getHeaders(),
         body: JSON.stringify(apiParams),
       });
 
@@ -122,14 +132,16 @@ export const useBackendAPI = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getHeaders]);
 
   const getProfile = useCallback(async (kitNumber: string): Promise<STRProfile | null> => {
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`${API_URL}/profiles/${kitNumber}`);
+      const response = await fetch(`${API_URL}/profiles/${kitNumber}`, {
+        headers: getHeaders()
+      });
 
       if (!response.ok) {
         if (response.status === 404) {
@@ -161,14 +173,16 @@ export const useBackendAPI = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getHeaders]);
 
   const getDatabaseStats = useCallback(async (): Promise<DatabaseStats | null> => {
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`${API_URL}/profiles/stats/database`);
+      const response = await fetch(`${API_URL}/profiles/stats/database`, {
+        headers: getHeaders()
+      });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -189,7 +203,7 @@ export const useBackendAPI = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getHeaders]);
 
   const searchProfiles = useCallback(async (params: {
     haplogroup?: string;
@@ -205,7 +219,9 @@ export const useBackendAPI = () => {
       if (params.country) queryParams.append('country', params.country);
       if (params.limit) queryParams.append('limit', params.limit.toString());
 
-      const response = await fetch(`${API_URL}/profiles?${queryParams.toString()}`);
+      const response = await fetch(`${API_URL}/profiles?${queryParams.toString()}`, {
+        headers: getHeaders()
+      });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -232,7 +248,7 @@ export const useBackendAPI = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getHeaders]);
 
   return {
     findMatches,

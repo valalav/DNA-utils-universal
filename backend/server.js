@@ -26,6 +26,7 @@ const allowedOrigins = [
   'http://192.168.10.170:3000',
   'http://localhost:3001',
   'http://localhost:3002',
+  'http://192.168.10.220:3000',
   process.env.CORS_ORIGIN,
   'http://localhost:3003',
 ].filter(Boolean);
@@ -99,7 +100,7 @@ app.use((req, res, next) => {
 });
 
 // Middleware for API key authentication
-const { requireApiKey } = require('./middleware/apiKeyAuth');
+// Duplicate import removed
 
 // Health check endpoint (public)
 app.get('/health', async (req, res) => {

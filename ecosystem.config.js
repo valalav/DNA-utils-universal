@@ -5,8 +5,8 @@ module.exports = {
       name: "backend",
       cwd: "./backend",
       script: "./server.js",
-      instances: "max",
-      exec_mode: "cluster",
+      instances: 1,
+      exec_mode: "fork",
       env_production: {
         NODE_ENV: "production",
         PORT: 9005,
@@ -33,13 +33,14 @@ module.exports = {
       name: "str-matcher-app",
       cwd: "./str-matcher",
       script: "./.next/standalone/server.js",
-      env_production: {
-        NODE_ENV: "production",
-        PORT: 3000,
-        HOSTNAME: "0.0.0.0",
-        HAPLO_API_URL: "http://127.0.0.1:9003",
-        BACKEND_API_URL: "http://192.168.10.170:9005"
-      }
+      NODE_ENV: "production",
+      PORT: 3000,
+      HOSTNAME: "0.0.0.0",
+      HAPLO_API_URL: "http://127.0.0.1:9003",
+      // ✅ PROTOTYPE ENV (220): Use Localhost, do not reach out to 170
+      BACKEND_API_URL: "http://127.0.0.1:9005",
+      BACKEND_API_KEY: "master_c7ZmTARjt4e9CSS3Dn5re875LknUfZifA67jxmHDyrY5ztfioScmOEqrHF0I0eDF"
     }
+
   ]
 };

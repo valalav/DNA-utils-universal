@@ -164,5 +164,55 @@ Always use **Context7 MCP** for external library documentation. **Protocol**: `r
    - Logs: `pm2 logs`
    - Connect Oracle: `ssh -i private/oracle_openssh_key ubuntu@130.61.157.122`
 
+# FRP_REDUNDANCY (Резервный канал)
+   - **Статус**: В процессе имплементации
+   - **Документация**: См. implementation_plan.md в artifacts
+   - **Архитектура**: Netbird (основной) + FRP (fallback)
+   - **FRP Server**: Oracle VPS :7000
+   - **FRP Client**: 192.168.10.170 → порты 6000, 6003, 6005
+   - **nginx fallback**: Автоматическое переключение при 502/504
+
+
 # INCIDENT_REPORTS
-   - [2026-01-12: Optimization Attempt & Post-Mortem](docs/post_mortems/2026-01-12-optimization-attempt.md) - Docker SHM failure, Deadlocks, and Data Recovery (R1b).
+   - [2026-01-12: Optimization Attempt & Post-Mortem](docs/post_mortems/2026-01-12-optimization-attempt.md) - Docker SHM failure, Deadlocks, and Data Recovery (R1b).   - [2026-01-13: Netbird Binary Corruption & Haplogroup API 404](docs/post_mortems/2026-01-13-netbird-haplogroup.md) - Auto-update destroyed Netbird binary, middleware routing fixed.
+
+# SSH_TUNNEL_FALLBACK (Резервный канал)
+   - **Статус**: ✅ Работает (проверено 2026-01-13)
+   - **Сервис**: ssh-tunnel-oracle.service (autossh)
+   - **Порты**: 127.0.0.1:6xxx → socat 0.0.0.0:16xxx → nginx
+   - **Индикатор**: Header X-Upstream: ssh-tunnel
+
+# REDUNDANCY_ARCHITECTURE (2026-01-13)
+   **Проблема**: Netbird периодически ломается (0-byte binary при автообновлении)
+   
+   **Решение**: Dual-Channel с автоматическим failover
+   
+   
+   
+   **Компоненты на 192.168.10.170:**
+   - `ssh-tunnel-oracle.service` — autossh reverse tunnel
+   - `netbird-watchdog` — cron восстановление каждые 5 мин
+   - `apt-mark hold netbird` — защита от автообновлений
+   
+   **Компоненты на Oracle VPS:**
+   - `socat-tunnel-16000.service` — frontend port forward
+   - `socat-tunnel-16003.service` — haplo port forward  
+   - `socat-tunnel-16005.service` — backend port forward
+   - nginx fallback config с error_page 502/504
+   
+   **Тестирование:**
+   ```bash
+   # Симуляция отказа Netbird
+   sudo systemctl stop netbird
+   curl -I https://pystr.valalav.ru  # x-upstream: ssh-tunnel
+   sudo systemctl start netbird && sudo netbird up
+   ```
+   
+   **Статус**: ✅ Протестировано 3/3 failover cycles (2026-01-13)
+
+# COLOR_CODING_FEATURE
+   **Ключевая особенность сервиса*
+   - Маркеры закрашиваются по редкости (см. [COLOR-CODING-GUIDE.md](docs/COLOR-CODING-GUIDE.md))
+   - Пороги: ≤4% тёмно-синий → ≤33% бледный → >33% без цвета
+   - При изменении maxResults или distance — пересчитывается
+   - **Код**: `str-matcher/src/utils/calculations.ts` → `calculateMarkerRarity()`

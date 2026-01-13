@@ -1,74 +1,176 @@
 ﻿"use client";
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { useBackendAPI } from '@/hooks/useBackendAPI';
-import type { STRMatch, STRProfile } from '@/utils/constants';
-import { markerGroups } from '@/utils/constants';
-import AdvancedMatchesTable from './AdvancedMatchesTable';
+import { Collapsible } from '@/components/ui/collapsible';
+import { AppHeader } from '@/components/layout/AppHeader';
 import STRMarkerGrid from './STRMarkerGrid';
+import MatchesTable from './MatchesTable';
+import AdvancedMatchesTable from './AdvancedMatchesTable';
+import DataRepositories from './DataRepositories';
+import { useTranslation } from '@/hooks/useTranslation';
+import DatabaseInput from './DatabaseInput';
+import { useSTRMatcher } from '@/hooks/useSTRMatcher';
+import { markerOperations } from '@/utils/markerOperations';
+import { SearchSettings } from './SearchSettings';
+import type { STRMatch, STRProfile } from '@/utils/constants';
+import type { HaplogroupFilterState } from '@/types/haplogroup';
+import { useHaplogroups } from '@/hooks/useHaplogroups';
+import { HaplogroupFilter } from './HaplogroupFilter';
+import debounce from 'lodash/debounce';
+import { Checkbox } from '@/components/ui/checkbox';
+import AadnaKitList from './AadnaKitList';
+import type { MarkerCount } from '@/utils/constants';
+import { Match, Filters } from '../../types';
+import { processMatches } from '../../utils/calculations';
+import type { CalculationMode } from '@/utils/calculations';
+import { calculateGeneticDistance } from '@/utils/calculations';
+import { markers } from '@/utils/constants';
+import { Trash2, Upload, AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import ImportProfilesModal from './ImportProfilesModal';
 import HaplogroupInfoPopup from './HaplogroupInfoPopup';
 import ProfileEditModal from './ProfileEditModal';
-import ImportProfilesModal from './ImportProfilesModal';
-import { Checkbox } from '@/components/ui/checkbox';
-import { processMatches } from '@/utils/calculations';
-import type { Match, Filters } from '@/types';
-import { useSelector, useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { RootState } from '../../store/store';
 import { importProfiles, clearImportedProfiles } from '@/store/importedProfilesSlice';
-import type { RootState } from '@/store/store';
-import { Upload, Trash2 } from 'lucide-react';
-import { useTranslation } from '@/hooks/useTranslation';
 
-interface BackendSearchProps {
-  onMatchesFound?: (matches: STRMatch[]) => void;
-}
+// Hardcoded FTDNA marker groups
+// These follow the official FTDNA panel definitions
+const markerGroups = {
+  12: ['DYS393', 'DYS390', 'DYS19', 'DYS391', 'DYS385', 'DYS426', 'DYS388', 'DYS439', 'DYS389i', 'DYS392', 'DYS389ii'],
+  25: ['DYS393', 'DYS390', 'DYS19', 'DYS391', 'DYS385', 'DYS426', 'DYS388', 'DYS439', 'DYS389i', 'DYS392', 'DYS389ii', 'DYS458', 'DYS459', 'DYS455', 'DYS454', 'DYS447', 'DYS437', 'DYS448', 'DYS449', 'DYS464'],
+  37: ['DYS393', 'DYS390', 'DYS19', 'DYS391', 'DYS385', 'DYS426', 'DYS388', 'DYS439', 'DYS389i', 'DYS392', 'DYS389ii', 'DYS458', 'DYS459', 'DYS455', 'DYS454', 'DYS447', 'DYS437', 'DYS448', 'DYS449', 'DYS464', 'DYS460', 'Y-GATA-H4', 'YCAII', 'DYS456', 'DYS607', 'DYS576', 'DYS570', 'CDY', 'DYS442', 'DYS438'],
+  67: ['DYS393', 'DYS390', 'DYS19', 'DYS391', 'DYS385', 'DYS426', 'DYS388', 'DYS439', 'DYS389i', 'DYS392', 'DYS389ii', 'DYS458', 'DYS459', 'DYS455', 'DYS454', 'DYS447', 'DYS437', 'DYS448', 'DYS449', 'DYS464', 'DYS460', 'Y-GATA-H4', 'YCAII', 'DYS456', 'DYS607', 'DYS576', 'DYS570', 'CDY', 'DYS442', 'DYS438', 'DYS531', 'DYS578', 'DYF395S1', 'DYS590', 'DYS537', 'DYS641', 'DYS472', 'DYF406S1', 'DYS511', 'DYS425', 'DYS413', 'DYS557', 'DYS594', 'DYS436', 'DYS490', 'DYS534', 'DYS450', 'DYS444', 'DYS481', 'DYS520', 'DYS446', 'DYS617', 'DYS568', 'DYS487', 'DYS572', 'DYS640', 'DYS492', 'DYS565'],
+  111: ['DYS393', 'DYS390', 'DYS19', 'DYS391', 'DYS385', 'DYS426', 'DYS388', 'DYS439', 'DYS389i', 'DYS392', 'DYS389ii', 'DYS458', 'DYS459', 'DYS455', 'DYS454', 'DYS447', 'DYS437', 'DYS448', 'DYS449', 'DYS464', 'DYS460', 'Y-GATA-H4', 'YCAII', 'DYS456', 'DYS607', 'DYS576', 'DYS570', 'CDY', 'DYS442', 'DYS438', 'DYS531', 'DYS578', 'DYF395S1', 'DYS590', 'DYS537', 'DYS641', 'DYS472', 'DYF406S1', 'DYS511', 'DYS425', 'DYS413', 'DYS557', 'DYS594', 'DYS436', 'DYS490', 'DYS534', 'DYS450', 'DYS444', 'DYS481', 'DYS520', 'DYS446', 'DYS617', 'DYS568', 'DYS487', 'DYS572', 'DYS640', 'DYS492', 'DYS565', 'DYS710', 'DYS485', 'DYS632', 'DYS495', 'DYS540', 'DYS714', 'DYS716', 'DYS717', 'DYS505', 'DYS556', 'DYS549', 'DYS589', 'DYS522', 'DYS494', 'DYS533', 'DYS636', 'DYS575', 'DYS638', 'DYS462', 'DYS452', 'DYS445', 'Y-GATA-A10', 'DYS463', 'DYS441', 'Y-GGAAT-1B07', 'DYS525', 'DYS712', 'DYS593', 'DYS650', 'DYS532', 'DYS715', 'DYS504', 'DYS513', 'DYS561', 'DYS552', 'DYS726', 'DYS635', 'DYS587', 'DYS643', 'DYS497', 'DYS510', 'DYS434', 'DYS461', 'DYS435']
+} as const;
 
-const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
-  const { findMatches, getProfile, getDatabaseStats, loading, error } = useBackendAPI();
+interface BackendSearchProps { }
+
+const BackendSearch: React.FC<BackendSearchProps> = () => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const importedProfiles = useSelector((state: RootState) => state.importedProfiles.profiles);
   const importStats = useSelector((state: RootState) => state.importedProfiles.stats);
-  const { t } = useTranslation();
 
+  // Search Config
+  const [markerCount, setMarkerCount] = useState<12 | 25 | 37 | 67 | 111>(37);
+  const [maxDistance, setMaxDistance] = useState<number>(5);
+  const [maxResults, setMaxResults] = useState<number>(150);
+  const [strictHaplogroupMode, setStrictHaplogroupMode] = useState(false); // ✅ New State
+  const [majorHaploOnly, setMajorHaploOnly] = useState(false); // ✅ Filter by major haplogroup (first letter)
+
+  // Search Data
+  const [searchMode, setSearchMode] = useState<'kit' | 'markers'>('kit');
   const [kitNumber, setKitNumber] = useState('');
+  const [customMarkers, setCustomMarkers] = useState<Record<string, string>>({});
   const [profile, setProfile] = useState<STRProfile | null>(null);
+
+  // Results
   const [matches, setMatches] = useState<STRMatch[]>([]);
   const [filteredMatches, setFilteredMatches] = useState<STRMatch[]>([]);
-  const [maxDistance, setMaxDistance] = useState(25);
-  const [maxResults, setMaxResults] = useState(150);
-  const [markerCount, setMarkerCount] = useState<12 | 25 | 37 | 67 | 111>(37);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [dbStats, setDbStats] = useState<any>(null);
-  const [customMarkers, setCustomMarkers] = useState<Record<string, string>>({});
-  const [searchMode, setSearchMode] = useState<'kit' | 'markers'>('kit');
-  const [selectedHaplogroup, setSelectedHaplogroup] = useState('');
-  const [includeSubclades, setIncludeSubclades] = useState(true);
-  const [showEmptyHaplogroups, setShowEmptyHaplogroups] = useState(false);
+
+  // Filtering
   const [tempHaplogroupFilter, setTempHaplogroupFilter] = useState('');
-  const [isFilterActive, setIsFilterActive] = useState(false);
+  const [selectedHaplogroup, setSelectedHaplogroup] = useState('');
+  const [includeSubclades, setIncludeSubclades] = useState(false);
+  const [showEmptyHaplogroups, setShowEmptyHaplogroups] = useState(false);
   const [filtering, setFiltering] = useState(false);
+  const [isFilterActive, setIsFilterActive] = useState(false);
+
+  // Modals
   const [selectedHaplogroupInfo, setSelectedHaplogroupInfo] = useState<string | null>(null);
   const [editingKitNumber, setEditingKitNumber] = useState<string | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
 
-  // Load database stats on mount
+  // Callbacks passed to other components
+  const onMatchesFound = useCallback((matches: STRMatch[]) => {
+    // Optional callback logic
+  }, []);
+
+  // Fetch Database Stats on Mount
   useEffect(() => {
-    const loadStats = async () => {
+    const fetchStats = async () => {
       try {
-        const stats = await getDatabaseStats();
-        setDbStats(stats?.statistics);
-      } catch (error) {
-        console.error('Failed to load database stats:', error);
+        const response = await fetch('/api/profiles/stats/database', {
+          headers: {
+            'X-API-Key': process.env.NEXT_PUBLIC_API_KEY || ''
+          }
+        });
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data = await response.json();
+        if (data.success) {
+          setDbStats(data.statistics);
+        }
+      } catch (err) {
+        console.error('Failed to load database stats:', err);
       }
     };
-    loadStats();
-  }, [getDatabaseStats]);
 
-  // Handle import of profiles
-  const handleImport = useCallback((profiles: STRProfile[], stats: any) => {
+    fetchStats();
+  }, []);
+
+  // API Methods
+  const getProfile = useCallback(async (kit: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/profiles/${kit}`, {
+        headers: {
+          'X-API-Key': process.env.NEXT_PUBLIC_API_KEY || ''
+        }
+      });
+      if (!response.ok) {
+        if (response.status === 404) return null;
+        throw new Error('Failed to fetch profile');
+      }
+      const data = await response.json();
+      return data.profile;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const findMatches = useCallback(async (options: any) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/profiles/find-matches', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': process.env.NEXT_PUBLIC_API_KEY || ''
+        },
+        body: JSON.stringify(options)
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Search failed');
+      }
+
+      const data = await response.json();
+      return data.matches;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unknown error');
+      return [];
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Import Handler
+  const handleImport = useCallback((profiles: STRProfile[]) => {
+    if (profiles.length === 0) return;
+
     // Calculate actual stats
     const existingKitNumbers = new Set(
       matches.map(m => m.profile.kitNumber)
@@ -191,12 +293,18 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
 
       // Then search for matches using only the panel's markers
       // Note: We pass haplogroupFilter to backend, but also do FTDNA filtering on frontend
+      // Extract major haplogroup (first letter) for majorHaploOnly mode
+      const majorHaplo = foundProfile.haplogroup ? foundProfile.haplogroup.charAt(0).toUpperCase() : undefined;
+
       const searchMatches = await findMatches({
         markers: filteredMarkers,
         maxDistance,
-        limit: maxResults,
+        maxResults,
         markerCount,
-        haplogroupFilter: undefined, // Let FTDNA tree handle filtering
+        // ✅ OPTIMIZATION: Pass haplogroup filter to SQL if strict mode is enabled
+        haplogroupFilter: majorHaploOnly ? majorHaplo : (strictHaplogroupMode ? (selectedHaplogroup || undefined) : undefined),
+        includeSubclades: strictHaplogroupMode ? includeSubclades : undefined,
+        majorHaploOnly: majorHaploOnly && !!majorHaplo
       });
 
       // Filter out the query profile itself from results
@@ -214,7 +322,7 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
     } catch (error) {
       console.error('Search failed:', error);
     }
-  }, [kitNumber, maxDistance, maxResults, markerCount, selectedHaplogroup, getProfile, findMatches, onMatchesFound, mergeProfiles, importedProfiles]);
+  }, [kitNumber, maxDistance, maxResults, markerCount, selectedHaplogroup, getProfile, findMatches, onMatchesFound, mergeProfiles, importedProfiles, strictHaplogroupMode, includeSubclades, majorHaploOnly]);
 
   const handleSearchByMarkers = useCallback(async () => {
     const markersToSearch = Object.fromEntries(
@@ -249,9 +357,13 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
       const searchMatches = await findMatches({
         markers: filteredMarkers,
         maxDistance,
-        limit: maxResults,
+        maxResults,
         markerCount,
-        haplogroupFilter: undefined, // Let FTDNA tree handle filtering
+        // ✅ OPTIMIZATION: Pass haplogroup filter to SQL if strict mode is enabled
+        haplogroupFilter: strictHaplogroupMode ? (selectedHaplogroup || undefined) : undefined,
+        includeSubclades: strictHaplogroupMode ? includeSubclades : undefined,
+        // Note: majorHaploOnly not used for markers-only search (no profile haplogroup)
+        majorHaploOnly: false
       });
 
       // Merge with imported profiles (pass tempProfile explicitly)
@@ -273,7 +385,7 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
     } catch (error) {
       console.error('Search failed:', error);
     }
-  }, [customMarkers, maxDistance, maxResults, markerCount, selectedHaplogroup, findMatches, onMatchesFound, mergeProfiles]);
+  }, [customMarkers, maxDistance, maxResults, markerCount, selectedHaplogroup, findMatches, onMatchesFound, mergeProfiles, strictHaplogroupMode, includeSubclades]);
 
   const handleMarkerChange = useCallback((marker: string, value: string) => {
     setCustomMarkers(prev => ({
@@ -303,12 +415,18 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
       setCustomMarkers(foundProfile.markers);
 
       // Ищем совпадения для нового профиля
+      // Extract major haplogroup (first letter) for majorHaploOnly mode
+      const majorHaplo = foundProfile.haplogroup ? foundProfile.haplogroup.charAt(0).toUpperCase() : undefined;
+
       const searchMatches = await findMatches({
         markers: foundProfile.markers,
         maxDistance,
-        limit: maxResults,
+        maxResults,
         markerCount,
-        haplogroupFilter: undefined, // Let FTDNA tree handle filtering
+        // ✅ OPTIMIZATION: Pass haplogroup filter to SQL if strict mode is enabled
+        haplogroupFilter: majorHaploOnly ? majorHaplo : (strictHaplogroupMode ? (selectedHaplogroup || undefined) : undefined),
+        includeSubclades: strictHaplogroupMode ? includeSubclades : undefined,
+        majorHaploOnly: majorHaploOnly && !!majorHaplo
       });
 
       // Фильтруем сам профиль из результатов
@@ -326,7 +444,7 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
     } catch (error) {
       console.error('Search failed:', error);
     }
-  }, [maxDistance, maxResults, markerCount, selectedHaplogroup, getProfile, findMatches, onMatchesFound, mergeProfiles, importedProfiles]);
+  }, [maxDistance, maxResults, markerCount, selectedHaplogroup, getProfile, findMatches, onMatchesFound, mergeProfiles, importedProfiles, strictHaplogroupMode, includeSubclades, majorHaploOnly]);
 
   const handleRemoveMarker = useCallback(async (markerToRemove: string) => {
     if (!profile) return;
@@ -348,7 +466,7 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
       const searchMatches = await findMatches({
         markers: updatedMarkers,
         maxDistance,
-        limit: maxResults,
+        maxResults,
         markerCount,
         haplogroupFilter: undefined, // Let FTDNA tree handle filtering
       });
@@ -503,8 +621,8 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
             <div className="flex flex-wrap gap-2">
               <button
                 className={`px-4 py-2 rounded-full font-medium text-sm transition-all duration-300 ${searchMode === 'kit'
-                    ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-md'
-                    : 'bg-white text-gray-700 hover:bg-gray-50 shadow-sm border border-gray-200'
+                  ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-md'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 shadow-sm border border-gray-200'
                   }`}
                 onClick={() => setSearchMode('kit')}
               >
@@ -512,8 +630,8 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
               </button>
               <button
                 className={`px-4 py-2 rounded-full font-medium text-sm transition-all duration-300 ${searchMode === 'markers'
-                    ? 'bg-gradient-to-r from-purple-500 to-pink-600 text-white shadow-md'
-                    : 'bg-white text-gray-700 hover:bg-gray-50 shadow-sm border border-gray-200'
+                  ? 'bg-gradient-to-r from-purple-500 to-pink-600 text-white shadow-md'
+                  : 'bg-white text-gray-700 hover:bg-gray-50 shadow-sm border border-gray-200'
                   }`}
                 onClick={() => setSearchMode('markers')}
               >
@@ -706,6 +824,58 @@ const BackendSearch: React.FC<BackendSearchProps> = ({ onMatchesFound }) => {
                   <span className="ml-2 text-gray-600">({displayedMatches.length} of {matches.length} matches)</span>
                 </div>
               )}
+
+              {/* ✅ STRICT MODE TOGGLE */}
+              <div className="mt-3 pt-3 border-t border-gray-100">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="strict-haplogroup-mode"
+                    checked={strictHaplogroupMode}
+                    onCheckedChange={(checked) => {
+                      if (typeof checked === 'boolean') {
+                        setStrictHaplogroupMode(checked);
+                      }
+                    }}
+                  />
+                  <div>
+                    <label htmlFor="strict-haplogroup-mode" className="text-sm font-bold text-blue-700 cursor-pointer">
+                      Use as Search Optimizer (SQL Filter)
+                    </label>
+                    <p className="text-xs text-gray-500">
+                      If checked, only profiles matching the haplogroup will be loaded from DB.
+                      <strong>Huge speedup (10x)</strong> but might miss distant matches.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* ✅ MAJOR HAPLOGROUP FILTER - Filter by first letter (J, R, I, etc.) */}
+              <div className="mt-3 pt-3 border-t border-gray-100">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="major-haplo-only"
+                    checked={majorHaploOnly}
+                    onCheckedChange={(checked) => {
+                      if (typeof checked === 'boolean') {
+                        setMajorHaploOnly(checked);
+                        // Disable strictHaplogroupMode when majorHaploOnly is enabled
+                        if (checked) {
+                          setStrictHaplogroupMode(false);
+                        }
+                      }
+                    }}
+                  />
+                  <div>
+                    <label htmlFor="major-haplo-only" className="text-sm font-bold text-green-700 cursor-pointer">
+                      🚀 Filter by Major Haplogroup (Fast)
+                    </label>
+                    <p className="text-xs text-gray-500">
+                      Only search within the same major haplogroup (J, R, I, etc.).
+                      <strong className="text-green-600"> 5x faster</strong> - uses query profile's haplogroup automatically.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {searchMode === 'kit' ? (

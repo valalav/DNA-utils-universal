@@ -1,6 +1,39 @@
 const { executeQuery, withTransaction } = require('../config/database');
 const Redis = require('redis');
 
+// FTDNA Marker Constants (matching frontend utils/constants.ts)
+const FTDNA_MARKERS = [
+  "DYS393", "DYS390", "DYS19", "DYS391", "DYS385",
+  "DYS426", "DYS388", "DYS439", "DYS389i", "DYS392",
+  "DYS389ii", "DYS458", "DYS459", "DYS455", "DYS454",
+  "DYS447", "DYS437", "DYS448", "DYS449", "DYS464",
+  "DYS460", "Y-GATA-H4", "YCAII", "DYS456", "DYS607",
+  "DYS576", "DYS570", "CDY", "DYS442", "DYS438",
+  "DYS531", "DYS578", "DYF395S1", "DYS590", "DYS537",
+  "DYS641", "DYS472", "DYF406S1", "DYS511", "DYS425",
+  "DYS413", "DYS557", "DYS594", "DYS436", "DYS490",
+  "DYS534", "DYS450", "DYS444", "DYS481", "DYS520",
+  "DYS446", "DYS617", "DYS568", "DYS487", "DYS572",
+  "DYS640", "DYS492", "DYS565",
+  "DYS710", "DYS485", "DYS632", "DYS495", "DYS540",
+  "DYS714", "DYS716", "DYS717", "DYS505", "DYS556",
+  "DYS549", "DYS589", "DYS522", "DYS494", "DYS533",
+  "DYS636", "DYS575", "DYS638", "DYS462", "DYS452",
+  "DYS445", "Y-GATA-A10", "DYS463", "DYS441", "Y-GGAAT-1B07",
+  "DYS525", "DYS712", "DYS593", "DYS650", "DYS532",
+  "DYS715", "DYS504", "DYS513", "DYS561", "DYS552",
+  "DYS726", "DYS635", "DYS587", "DYS643", "DYS497",
+  "DYS510", "DYS434", "DYS461", "DYS435"
+];
+
+const MARKER_PANELS = {
+  12: FTDNA_MARKERS.slice(0, 11),
+  37: FTDNA_MARKERS.slice(0, 30),
+  67: FTDNA_MARKERS.slice(0, 58),
+  111: FTDNA_MARKERS.slice(0, 102)
+};
+
+
 class MatchingService {
   constructor() {
     this.redisConnected = false;
@@ -87,6 +120,7 @@ class MatchingService {
       markerCount = 37,
       haplogroupFilter = null,
       includeSubclades = false,
+      majorHaploOnly = false,  // NEW: filter by major haplogroup (first letter)
       useCache = true
     } = options;
     console.log(`🔍 findMatches called with maxResults=${maxResults}, maxDistance=${maxDistance}`);
@@ -113,18 +147,47 @@ class MatchingService {
     const startTime = Date.now();
 
     try {
-      // Use optimized PostgreSQL function for batch matching (v5 with panel filtering)
+      // 0. Determine Panel Markers (Constraint)
+      const requestedCount = markerCount || 37;
+      const panelMarkers = MARKER_PANELS[requestedCount] || MARKER_PANELS[37];
+
+      // 1. Filter Query Markers against Panel (Intersection)
+      // This ensures we only search using markers that belong to the selected panel
+      // AND are actually present in the query profile.
+      const filteredQueryMarkers = {};
+      let effectiveCount = 0;
+
+      panelMarkers.forEach(marker => {
+        const val = queryMarkers[marker];
+        if (val && val.toString().trim() !== '') {
+          filteredQueryMarkers[marker] = val;
+          effectiveCount++;
+        }
+      });
+
+      console.log(`🔍 Effective Marker Count: ${effectiveCount} (Requested config: ${requestedCount})`);
+
+      if (effectiveCount === 0) {
+        // Edge case: Query has NO markers overlapping with selected panel
+        console.warn('⚠️ No active markers found for selected panel');
+        return [];
+      }
+
+      // Use strict matching: only profiles with ALL query markers filled
       const query = `
-        SELECT * FROM find_matches_batch($1, $2, $3, $4, $5, $6)
+        SELECT * FROM find_matches_strict($1::jsonb, $2::integer, $3::integer, $4::integer, $5::text, $6::boolean, $7::boolean)
       `;
 
+      console.log(`🔍 majorHaploOnly=${majorHaploOnly}, haplogroupFilter=${haplogroupFilter}`);
+
       const params = [
-        JSON.stringify(queryMarkers),
+        JSON.stringify(filteredQueryMarkers), // $1: Only send filtered markers
         maxDistance,
         maxResults,
-        markerCount,
+        effectiveCount, // $4: effective marker count
         haplogroupFilter,
-        includeSubclades
+        includeSubclades,
+        majorHaploOnly  // $7: NEW - filter by major haplogroup
       ];
 
       const result = await executeQuery(query, params);
@@ -394,37 +457,7 @@ class MatchingService {
     }
   }
 
-  // FTDNA Marker Constants (matching frontend utils/constants.ts)
-  const FTDNA_MARKERS = [
-    "DYS393", "DYS390", "DYS19", "DYS391", "DYS385",
-    "DYS426", "DYS388", "DYS439", "DYS389i", "DYS392",
-    "DYS389ii", "DYS458", "DYS459", "DYS455", "DYS454",
-    "DYS447", "DYS437", "DYS448", "DYS449", "DYS464",
-    "DYS460", "Y-GATA-H4", "YCAII", "DYS456", "DYS607",
-    "DYS576", "DYS570", "CDY", "DYS442", "DYS438",
-    "DYS531", "DYS578", "DYF395S1", "DYS590", "DYS537",
-    "DYS641", "DYS472", "DYF406S1", "DYS511", "DYS425",
-    "DYS413", "DYS557", "DYS594", "DYS436", "DYS490",
-    "DYS534", "DYS450", "DYS444", "DYS481", "DYS520",
-    "DYS446", "DYS617", "DYS568", "DYS487", "DYS572",
-    "DYS640", "DYS492", "DYS565",
-    "DYS710", "DYS485", "DYS632", "DYS495", "DYS540",
-    "DYS714", "DYS716", "DYS717", "DYS505", "DYS556",
-    "DYS549", "DYS589", "DYS522", "DYS494", "DYS533",
-    "DYS636", "DYS575", "DYS638", "DYS462", "DYS452",
-    "DYS445", "Y-GATA-A10", "DYS463", "DYS441", "Y-GGAAT-1B07",
-    "DYS525", "DYS712", "DYS593", "DYS650", "DYS532",
-    "DYS715", "DYS504", "DYS513", "DYS561", "DYS552",
-    "DYS726", "DYS635", "DYS587", "DYS643", "DYS497",
-    "DYS510", "DYS434", "DYS461", "DYS435"
-  ];
 
-  const MARKER_PANELS = {
-    12: FTDNA_MARKERS.slice(0, 11),
-    37: FTDNA_MARKERS.slice(0, 30),
-    67: FTDNA_MARKERS.slice(0, 58),
-    111: FTDNA_MARKERS.slice(0, 102)
-  };
 
   // Export matches as JSON with rarity analysis
   async exportMatches(kitNumber, options = {}) {
@@ -444,7 +477,7 @@ class MatchingService {
         maxDistance: options.maxDistance || 25,
         maxResults: 5000,
         markerCount: requestedCount,
-        haplogroupFilter: queryProfile.haplogroup,
+        haplogroupFilter: options.haplogroupFilter !== undefined ? options.haplogroupFilter : null,
         includeSubclades: true,
         useCache: true,
         ...options

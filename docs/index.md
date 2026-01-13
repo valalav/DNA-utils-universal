@@ -16,6 +16,8 @@ Welcome to the documentation hub for **DNA-utils-universal v2.0**, a hybrid Gene
 *   **[Key Files Map](KEY_FILES_GUIDE.md)**  
     Navigator for critical files and components in the codebase.
 *   **[Algorithms & Logic](ALGORITHMS_GUIDE.md)**  
+*   **[Marker Color Coding Guide](COLOR-CODING-GUIDE.md)**  
+    How the rarity-based color coding of markers works — a key visual feature.
     Core implementation details of Genetic Distance, GIST indexing, and Palindrome markers.
     *   *Deep Dive:* [Marker Display Logic](MARKER-DISPLAY-LOGIC.md) (Frontend Visuals)
     *   *Deep Dive:* [80% Panel Filtering Rule](MARKER-PANEL-FILTERING.md) (Quality Assurance)
@@ -47,3 +49,6 @@ For production deployment protocols on the Internal Node (`192.168.10.170`), use
 
 > **Critical**: Production Backend runs on **Port 9005** and requires `DB_PASSWORD` in `.env`.
 > See [Troubleshooting Guide](TROUBLESHOOTING-PRODUCTION.md) for database, VPN, and Service issues.
+
+## 🚨 Incident Log
+*   **[2026-01-13: Netbird/Haplogroup Outage](post_mortems/2026-01-13-netbird-haplogroup.md)** - 504 Gateway Timeout & 404 Errors resolved.

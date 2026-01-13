@@ -7,7 +7,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import type { STRMatch, STRProfile, MarkerCount } from '@/utils/constants';
 import { calculateMarkerDifference, calculateMarkerRarity } from '@/utils/calculations';
 import type { CalculationMode } from '@/utils/calculations';
-import { getOrderedMarkers } from '@/utils/markerSort';  
+import { getOrderedMarkers } from '@/utils/markerSort';
 import { markers, markerGroups, palindromes } from '@/utils/constants';
 import { useTranslation } from '@/hooks/useTranslation';
 import { ExternalLink } from 'lucide-react';
@@ -56,37 +56,37 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
         try {
           setLoading(true);
           setError(null);
-          console.log(`Попытка запроса к API (${retryCount+1}/${maxRetries}): /haplogroup-path/${encodeURIComponent(haplogroup)}`);
-          
+          console.log(`Попытка запроса к API (${retryCount + 1}/${maxRetries}): /haplogroup-path/${encodeURIComponent(haplogroup)}`);
+
           // Используем fetch напрямую с опцией keepalive для поддержания соединения
           // Axios иногда имеет проблемы с обработкой определенных сетевых ошибок
           const url = `${window.location.origin}/api/haplogroup-path/${encodeURIComponent(haplogroup)}`;
           console.log(`Отправка fetch запроса: ${url}`);
-          
+
           const fetchResponse = await fetch(url, {
             method: 'GET',
             headers: {
-              'Accept': 'application/json',
               'Content-Type': 'application/json',
               'Cache-Control': 'no-cache, no-store, must-revalidate',
               'Pragma': 'no-cache',
-              'Expires': '0'
+              'Expires': '0',
+              'X-API-Key': process.env.NEXT_PUBLIC_API_KEY || ''
             },
             credentials: 'same-origin',
             keepalive: true,
             signal: AbortSignal.timeout(20000) // 20 секунд таймаут
           });
-          
+
           if (!fetchResponse.ok) {
             throw new Error(`API вернул ошибку: ${fetchResponse.status} ${fetchResponse.statusText}`);
           }
-          
+
           const data = await fetchResponse.json();
-          
+
           if (!data) {
             throw new Error('No haplogroup data found');
           }
-          
+
           console.log('Получен ответ от API:', data);
 
           setPathInfo({
@@ -95,19 +95,19 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
               url: data.ftdnaDetails.url
             } : undefined,
             yfull: data.yfullDetails ? {
-              path: data.yfullDetails.path.string, 
+              path: data.yfullDetails.path.string,
               url: data.yfullDetails.url
             } : undefined
           });
-          
+
           // Сбрасываем счетчик ошибок при успешном запросе
           return true;
         } catch (err) {
-          console.error(`Error fetching haplogroup path (attempt ${retryCount+1}/${maxRetries}):`, err);
-          
+          console.error(`Error fetching haplogroup path (attempt ${retryCount + 1}/${maxRetries}):`, err);
+
           // Детальная информация об ошибке для разных типов
           let errorMessage = 'Failed to load haplogroup data';
-          
+
           if (err.name === 'AbortError' || err.name === 'TimeoutError') {
             errorMessage = 'Request timeout. The server took too long to respond.';
           } else if (err.message && err.message.includes('API вернул ошибку')) {
@@ -119,14 +119,14 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
           } else if (typeof err === 'object' && err !== null) {
             errorMessage = JSON.stringify(err);
           }
-          
+
           setError(errorMessage);
-          
+
           // Если это не последняя попытка, возвращаем false для повторной попытки
           if (retryCount < maxRetries - 1) {
             return false;
           }
-          
+
           // Это была последняя попытка, больше не пробуем
           return true;
         } finally {
@@ -140,7 +140,7 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
       while (retryCount < maxRetries) {
         const success = await attemptFetch();
         if (success) break;
-        
+
         // Увеличиваем задержку с каждой попыткой
         retryCount++;
         if (retryCount < maxRetries) {
@@ -154,12 +154,12 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
     if (haplogroup) {
       fetchHaplogroupPath();
     }
-    
+
     // Добавляем очистку при размонтировании
     return () => {
       // Если бы мы использовали cancelToken из axios, здесь можно было бы его отменить
     };
-}, [haplogroup]);
+  }, [haplogroup]);
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 backdrop-blur-md animate-fadeIn" onClick={onClose}>
@@ -173,10 +173,10 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
         <h3 className="text-2xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent">
           {t('haplogroupInfo.title', { haplogroup })}
         </h3>
-        
+
         {loading && <div className="text-center py-4 animate-pulse">{t('haplogroupInfo.loading')}</div>}
         {error && <div className="text-red-500 py-4">{error}</div>}
-        
+
         {pathInfo && (
           <div className="space-y-6">
             {pathInfo.ftdna && (
@@ -197,7 +197,7 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
                 </div>
               </div>
             )}
-            
+
             {pathInfo.yfull && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
@@ -223,11 +223,11 @@ const HaplogroupInfoPopup: React.FC<HaplogroupInfoPopupProps> = ({ haplogroup, o
   );
 };
 
-const MatchesTable: React.FC<MatchesTableProps> = ({ 
-  matches, 
-  query, 
-  onKitNumberClick, 
-  onRemoveMatch, 
+const MatchesTable: React.FC<MatchesTableProps> = ({
+  matches,
+  query,
+  onKitNumberClick,
+  onRemoveMatch,
   onRemoveMarker,
   sortOrder,
   selectedMarkerCount,
@@ -279,14 +279,14 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
     // Handle numeric marker counts
     const limitMarker = {
       12: 'DYS389ii',
-      37: 'DYS438', 
+      37: 'DYS438',
       67: 'DYS565',
       111: 'DYS435'
     }[markerCount];
-   
+
     const baseLimit = markers.indexOf(limitMarker);
     const validMarkers = markers.slice(0, baseLimit + 1);
-    
+
     if (sortType === 'default') {
       return validMarkers;
     } else {
@@ -294,13 +294,13 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
       return sorted.filter(marker => validMarkers.includes(marker));
     }
   };
-  
+
   const orderedMarkers = getValidMarkersForKit(selectedMarkerCount, sortOrder);
-  
+
   const visibleMarkers = orderedMarkers.filter(marker => {
     const queryValue = query?.markers[marker];
     if (!queryValue) return false;
-  
+
     return matches.some(match => !!match.profile.markers[marker]);
   });
 
@@ -328,24 +328,24 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
 
       return diff === 0;
     });
-    
+
     return kitMatch && nameMatch && countryMatch && markerMatch && haplogroupMatch;
   });
 
   // Cache marker rarity calculations
   const markerRarityCache = useMemo(() => {
     const cache: Record<string, Record<string, { rarity: number; rarityClass?: string }>> = {};
-    
+
     orderedMarkers.forEach(marker => {
       cache[marker] = {};
-      
+
       if (!query?.markers[marker]) return;
-      
+
       const queryValue = query.markers[marker];
       matches.forEach(match => {
         const matchValue = match.profile.markers[marker];
         if (!matchValue) return;
-        
+
         const { rarity, rarityStyle } = calculateMarkerRarity(matches, marker, matchValue, queryValue);
         let rarityClass = '';
         if (rarityStyle?.backgroundColor) {
@@ -358,7 +358,7 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
         cache[marker][matchValue] = { rarity, rarityClass };
       });
     });
-    
+
     return cache;
   }, [matches, query, orderedMarkers]);
 
@@ -498,9 +498,9 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
             {visibleMarkers.map(marker => (
               <th key={marker} className="p-0 border border-black w-8 relative">
                 <div className="h-24">
-                  <button 
-                    onClick={() => onRemoveMarker(marker)} 
-                    className="absolute -top-1 right-1 text-error hover:text-error/80 transition-colors" 
+                  <button
+                    onClick={() => onRemoveMarker(marker)}
+                    className="absolute -top-1 right-1 text-error hover:text-error/80 transition-colors"
                     title={t('table.removeMarker', { marker })}
                   >×</button>
                   <div
@@ -537,11 +537,11 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
               if (!queryValue) {
                 return <td key={marker} className="border border-black p-0 w-8 h-10 leading-none"></td>;
               }
-              
+
               return (
                 <td key={marker} className="border border-black p-0 w-8 h-10 leading-none">
                   <div className="marker-cell">
-                    <div 
+                    <div
                       className="marker-color-block"
                       style={{ backgroundColor: '#f0f0f0' }}
                       title={queryValue}
@@ -554,7 +554,7 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
             })}
           </tr>
           {filteredMatches.map((matchItem, index) => (
-            <tr 
+            <tr
               key={`${matchItem.profile.kitNumber}-${index}`}
               className="hover:bg-background-tertiary transition-colors h-10"
             >
@@ -618,8 +618,8 @@ const MatchesTable: React.FC<MatchesTableProps> = ({
                         {!isNaN(diff) && diff > 0 && (
                           <span className={
                             diff === 1 ? 'text-diff-1' :
-                            diff === 2 ? 'text-diff-2' :
-                            'text-diff-3'
+                              diff === 2 ? 'text-diff-2' :
+                                'text-diff-3'
                           }>
                             {
                               Number(matchValue) > Number(queryValue)
