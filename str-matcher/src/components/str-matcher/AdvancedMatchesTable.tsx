@@ -167,7 +167,15 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
     });
 
     // Sort by mutation rate: slow (stable, ancestral) → fast (recent divergence)
-    return getMarkersSortedByMutationRate(relevantMarkers);
+    // Сортируем маркеры по стандартному порядку FTDNA
+    return relevantMarkers.sort((a, b) => {
+      const indexA = FTDNA_MARKER_ORDER.indexOf(a);
+      const indexB = FTDNA_MARKER_ORDER.indexOf(b);
+      // Если маркера нет в списке (например кастомный), отправляем в конец
+      if (indexA === -1) return 1;
+      if (indexB === -1) return -1;
+      return indexA - indexB;
+    });
   }, [query, matches]);
 
   // Показываем ВСЕ различающиеся маркеры (без ограничений)
