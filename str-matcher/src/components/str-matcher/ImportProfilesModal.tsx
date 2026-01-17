@@ -16,6 +16,7 @@ interface ImportStats {
   newProfiles: number;
   overriddenProfiles: number;
   skippedProfiles: number;
+  autoSelectKit?: string; // Kit number to auto-select for search (FTDNA import)
 }
 
 // FTDNA marker order for parsing
@@ -34,10 +35,11 @@ const FTDNA_MARKER_ORDER = [
 ];
 
 const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClose, onImport }) => {
-  const [importType, setImportType] = useState<'paste' | 'csv'>('paste');
+  const [importType, setImportType] = useState<'paste' | 'csv' | 'ftdna'>('paste');
   const [textInput, setTextInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<STRProfile[]>([]);
+  const [ftdnaKitNumber, setFtdnaKitNumber] = useState<string | null>(null);
 
   const { t } = useTranslation();
   // Parse CSV content
@@ -168,6 +170,43 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
     reader.readAsText(file);
   }, [parseCSV]);
 
+  // Handle FTDNA file upload (kit number from filename)
+  const handleFTDNAUpload = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Извлекаем kit number из имени файла: IN145116_YDNA_DYS_Results_20260116.csv
+    const kitNumberMatch = file.name.match(/^([A-Z0-9]+)_YDNA_DYS_Results_/i);
+    const kitNumber = kitNumberMatch ? kitNumberMatch[1] : null;
+
+    console.log(`📁 FTDNA файл: ${file.name}, Kit Number: ${kitNumber}`);
+    setFtdnaKitNumber(kitNumber);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = e.target?.result as string;
+      try {
+        const parsed = parseCSV(content);
+
+        // Устанавливаем kit number из имени файла
+        if (kitNumber) {
+          parsed.forEach((profile, index) => {
+            if (profile.kitNumber.startsWith('IMPORTED_')) {
+              profile.kitNumber = parsed.length > 1 ? `${kitNumber}_${index + 1}` : kitNumber;
+            }
+          });
+        }
+
+        setPreview(parsed);
+        setError(null);
+      } catch (err) {
+        setError(`Ошибка парсинга FTDNA файла: ${err instanceof Error ? err.message : 'Unknown error'}`);
+        setPreview([]);
+      }
+    };
+    reader.readAsText(file);
+  }, [parseCSV]);
+
   // Handle text paste
   const handleTextPaste = useCallback(() => {
     try {
@@ -192,13 +231,16 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
       newProfiles: preview.length, // Will be calculated by parent
       overriddenProfiles: 0,
       skippedProfiles: 0,
+      // Автовыбор kit для поиска при FTDNA импорте (1 профиль)
+      autoSelectKit: importType === 'ftdna' && preview.length === 1 ? preview[0].kitNumber : undefined,
     };
 
     onImport(preview, stats);
     setTextInput('');
     setPreview([]);
+    setFtdnaKitNumber(null);
     onClose();
-  }, [preview, onImport, onClose]);
+  }, [preview, onImport, onClose, importType]);
 
   if (!isOpen) return null;
 
@@ -249,11 +291,22 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
                 <FileText className="h-5 w-5" />
                 CSV файл
               </button>
+              <button
+                onClick={() => setImportType('ftdna')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg border-2 transition-colors ${
+                  importType === 'ftdna'
+                    ? 'border-green-600 bg-green-50 text-green-700'
+                    : 'border-gray-300 hover:border-green-400'
+                }`}
+              >
+                <Upload className="h-5 w-5" />
+                FTDNA файл
+              </button>
             </div>
           </div>
 
           {/* Import Area */}
-          {importType === 'paste' ? (
+          {importType === 'paste' && (
             <div className="mb-6">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Вставьте данные (из Excel, браузера или таблицы)
@@ -274,7 +327,9 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
                 Распарсить данные
               </button>
             </div>
-          ) : (
+          )}
+
+          {importType === 'csv' && (
             <div className="mb-6">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Загрузите CSV файл
@@ -300,6 +355,43 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
                   </span>
                 </label>
               </div>
+            </div>
+          )}
+
+          {importType === 'ftdna' && (
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Загрузите FTDNA файл
+              </label>
+              <div className="border-2 border-dashed border-green-300 rounded-lg p-8 text-center hover:border-green-500 transition-colors bg-green-50/30">
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleFTDNAUpload}
+                  className="hidden"
+                  id="ftdna-upload"
+                />
+                <label
+                  htmlFor="ftdna-upload"
+                  className="cursor-pointer flex flex-col items-center gap-2"
+                >
+                  <Upload className="h-12 w-12 text-green-500" />
+                  <span className="text-sm text-gray-700">
+                    Нажмите для выбора FTDNA файла
+                  </span>
+                  <span className="text-xs text-green-600 font-medium">
+                    Kit Number будет взят из имени файла
+                  </span>
+                  <span className="text-xs text-gray-500 mt-1">
+                    Формат: IN145116_YDNA_DYS_Results_20260116.csv
+                  </span>
+                </label>
+              </div>
+              {ftdnaKitNumber && (
+                <div className="mt-3 p-2 bg-green-100 border border-green-300 rounded-lg text-sm text-green-800">
+                  Kit Number из файла: <strong>{ftdnaKitNumber}</strong>
+                </div>
+              )}
             </div>
           )}
 

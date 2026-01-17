@@ -133,13 +133,14 @@ class MatchingService {
     let skippedMarkers = [];
 
     for (const [marker, value] of Object.entries(queryMarkers)) {
-      if (!value || value.toString().trim() === '' || value === '?' || value === '-') {
+      const trimmedValue = value?.toString().trim();
+      if (!trimmedValue || trimmedValue === '' || trimmedValue === '?' || trimmedValue === '-') {
         continue; // Skip empty/placeholder values
       }
-      if (validMarkerRegex.test(value.toString())) {
-        cleanedMarkers[marker] = value;
+      if (validMarkerRegex.test(trimmedValue)) {
+        cleanedMarkers[marker] = trimmedValue;  // Use trimmed value
       } else {
-        skippedMarkers.push(`${marker}:${value}`);
+        skippedMarkers.push(`${marker}:${trimmedValue}`);
       }
     }
 

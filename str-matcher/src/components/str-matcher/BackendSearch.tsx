@@ -172,7 +172,7 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
   }, []);
 
   // Import Handler
-  const handleImport = useCallback((profiles: STRProfile[]) => {
+  const handleImport = useCallback((profiles: STRProfile[], stats?: { autoSelectKit?: string }) => {
     if (profiles.length === 0) return;
 
     // Calculate actual stats
@@ -192,12 +192,18 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
 
     dispatch(importProfiles({ profiles, stats: updatedStats }));
 
+    // Автовыбор kit для поиска (FTDNA import)
+    if (stats?.autoSelectKit) {
+      setKitNumber(stats.autoSelectKit);
+    }
+
     // Show success message
     alert(
       `Импорт завершен:\n` +
       `• Всего импортировано: ${updatedStats.totalImported}\n` +
       `• Новых профилей: ${updatedStats.newProfiles}\n` +
-      `• Переопределено: ${updatedStats.overriddenProfiles}`
+      `• Переопределено: ${updatedStats.overriddenProfiles}` +
+      (stats?.autoSelectKit ? `\n\nKit ${stats.autoSelectKit} выбран для поиска` : '')
     );
   }, [matches, dispatch]);
 
