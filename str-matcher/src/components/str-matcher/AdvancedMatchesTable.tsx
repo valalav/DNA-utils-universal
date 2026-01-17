@@ -52,6 +52,7 @@ const ROWS_INCREMENT = 30;
 const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, query, showOnlyDifferences = false, onKitNumberClick, onRemoveMarker, onHaplogroupClick, onHaplogroupInfo, onEditProfile }) => {
   const [showAllMarkers, setShowAllMarkers] = useState(false);
   const [markerFilters, setMarkerFilters] = useState<Record<string, boolean>>({});
+  const [rarityEnabled, setRarityEnabled] = useState(false);  // On-Demand Rarity: disabled by default
 
   // Infinite scroll state
   const [visibleRowsCount, setVisibleRowsCount] = useState(INITIAL_ROWS);
@@ -98,8 +99,9 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
   }, [matches, hiddenKitNumbers]);
 
   // Calculate marker rarity based on frequency in visible matches
+  // Only calculate when rarityEnabled is true (On-Demand Rarity)
   const markerRarities = useMemo(() => {
-    if (!query || visibleMatches.length === 0) return {};
+    if (!rarityEnabled || !query || visibleMatches.length === 0) return {};
 
     const rarities: Record<string, Record<string, MarkerRarity>> = {};
 
@@ -125,7 +127,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
     });
 
     return rarities;
-  }, [query, matches]);
+  }, [rarityEnabled, query, visibleMatches]);
 
   // Get visible markers - ONLY show markers that differ in at least one match
   const visibleMarkers = useMemo(() => {
@@ -363,6 +365,14 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
           >
             <Download className="h-4 w-4" />
             <span className="text-sm font-medium">Export CSV</span>
+          </button>
+          <button
+            onClick={() => setRarityEnabled(!rarityEnabled)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors shadow-sm ${rarityEnabled ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+            title={rarityEnabled ? 'Disable rarity highlighting' : 'Enable rarity highlighting'}
+          >
+            <span className="text-lg">🎨</span>
+            <span className="text-sm font-medium">Rarity {rarityEnabled ? 'ON' : 'OFF'}</span>
           </button>
         </div>
         <p className="text-sm text-gray-600">
