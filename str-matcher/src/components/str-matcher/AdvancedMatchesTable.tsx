@@ -176,7 +176,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
 
   const getRarityClass = useCallback((marker: string, value: string) => {
     const rarity = markerRarities[marker]?.[value];
-    if (!rarity) return 'bg-gray-100';
+    if (!rarity) return null;
 
     switch (rarity.level) {
       case 'extremely-rare': return 'bg-red-500 text-white';
@@ -184,7 +184,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
       case 'rare': return 'bg-orange-200 text-gray-900';
       case 'uncommon': return 'bg-yellow-100 text-gray-900';
       case 'common': return 'bg-white';
-      default: return 'bg-gray-100';
+      default: return null;
     }
   }, [markerRarities]);
 
