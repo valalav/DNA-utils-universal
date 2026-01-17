@@ -100,6 +100,12 @@ const corsOptions = {
                 return callback(null, true);
             }
 
+            // Allow all valalav.ru subdomains (snp.valalav.ru, haplo.valalav.ru, etc.)
+            if (originUrl.hostname.endsWith('.valalav.ru') || originUrl.hostname === 'valalav.ru') {
+                console.log(`CORS: Allowing valalav.ru domain request from: ${origin}`);
+                return callback(null, true);
+            }
+
             // Дополнительно проверяем список разрешенных origins из переменной окружения
             const allowedOriginsStr = process.env.ALLOWED_ORIGINS || '';
             const allowedOrigins = allowedOriginsStr.split(',').filter(Boolean);
@@ -525,9 +531,11 @@ app.use(express.static(clientBuildPath));
 app.get('*', (req, res) => {
     // Ensure the path exists to avoid errors
     const indexPath = path.join(clientBuildPath, 'index.html');
+    console.log(`[DEBUG] Checking client path: ${indexPath}, exists: ${fs.existsSync(indexPath)}`);
     if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
     } else {
+        console.log(`[DEBUG] Client not found at: ${indexPath}`);
         res.status(404).send('Client application not found. Please run a client build.');
     }
 });

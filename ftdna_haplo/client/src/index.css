@@ -1,3 +1,693 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ===== Color Palette ===== */
+:root {
+  /* Primary Colors */
+  --color-primary: #1e3a5f;
+  --color-primary-light: #2d5a8e;
+  --color-primary-dark: #0f1f33;
+
+  /* FTDNA Theme (Blue) */
+  --color-ftdna: #3b82f6;
+  --color-ftdna-light: #60a5fa;
+  --color-ftdna-dark: #1d4ed8;
+  --color-ftdna-bg: #eff6ff;
+
+  /* YFull Theme (Green) */
+  --color-yfull: #10b981;
+  --color-yfull-light: #34d399;
+  --color-yfull-dark: #059669;
+  --color-yfull-bg: #ecfdf5;
+
+  /* Accent Colors */
+  --color-accent: #8b5cf6;
+  --color-accent-light: #a78bfa;
+
+  /* Neutrals */
+  --color-surface: #ffffff;
+  --color-surface-elevated: rgba(255, 255, 255, 0.85);
+  --color-background: #f8fafc;
+  --color-border: #e2e8f0;
+  --color-text: #1e293b;
+  --color-text-secondary: #64748b;
+}
+
+/* ===== Gradients ===== */
+.gradient-header {
+  background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-primary) 50%, var(--color-primary-light) 100%);
+}
+
+.gradient-ftdna {
+  background: linear-gradient(135deg, var(--color-ftdna-dark) 0%, var(--color-ftdna) 100%);
+}
+
+.gradient-yfull {
+  background: linear-gradient(135deg, var(--color-yfull-dark) 0%, var(--color-yfull) 100%);
+}
+
+.gradient-accent {
+  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+}
+
+/* ===== Glassmorphism ===== */
+.glass-card {
+  background: var(--color-surface-elevated);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+.glass-card-hover {
+  transition: all 0.3s ease;
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+/* ===== Cards ===== */
+.card-ftdna {
+  background: linear-gradient(135deg, var(--color-ftdna-bg) 0%, #dbeafe 100%);
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.card-yfull {
+  background: linear-gradient(135deg, var(--color-yfull-bg) 0%, #d1fae5 100%);
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.card-both {
+  background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+/* ===== Badges ===== */
+.badge {
+  @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold transition-all;
+}
+
+.badge-ftdna {
+  @apply bg-blue-100 text-blue-700 hover:bg-blue-200;
+}
+
+.badge-yfull {
+  @apply bg-emerald-100 text-emerald-700 hover:bg-emerald-200;
+}
+
+.badge-both {
+  @apply bg-purple-100 text-purple-700 hover:bg-purple-200;
+}
+
+.badge-tmrca {
+  @apply bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-3 py-1;
+}
+
+/* ===== Pills (Recent Searches) ===== */
+.pill {
+  @apply inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium cursor-pointer transition-all;
+  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  color: var(--color-text);
+}
+
+.pill:hover {
+  transform: scale(1.02);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.pill-ftdna {
+  @apply bg-gradient-to-r from-blue-50 to-blue-100 text-blue-700 hover:from-blue-100 hover:to-blue-200;
+}
+
+.pill-yfull {
+  @apply bg-gradient-to-r from-emerald-50 to-emerald-100 text-emerald-700 hover:from-emerald-100 hover:to-emerald-200;
+}
+
+/* ===== Search Box ===== */
+.search-input {
+  @apply w-full px-4 py-3 rounded-xl border-2 border-transparent transition-all;
+  background: linear-gradient(white, white) padding-box,
+    linear-gradient(135deg, var(--color-ftdna), var(--color-yfull)) border-box;
+}
+
+.search-input:focus {
+  @apply outline-none;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+}
+
+/* ===== Path Breadcrumb ===== */
+.path-node {
+  @apply text-sm text-gray-600 hover:text-blue-600 cursor-pointer transition-colors;
+}
+
+.path-separator {
+  @apply text-gray-400 mx-1;
+}
+
+/* ===== SNP Chips ===== */
+.snp-chip {
+  @apply px-2 py-1 rounded-lg text-xs font-medium cursor-pointer transition-all;
+}
+
+.snp-chip:hover {
+  transform: scale(1.05);
+}
+
+.snp-ftdna {
+  @apply bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200;
+}
+
+.snp-yfull {
+  @apply bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200;
+}
+
+.snp-both {
+  @apply bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200;
+}
+
+/* ===== DNA Helix Animation ===== */
+@keyframes pulse-glow {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.dna-icon {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* ===== Smooth Transitions ===== */
+.transition-smooth {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ===== Section Headers ===== */
+.section-header {
+  @apply text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2;
+}
+
+.section-header::before {
+  content: '';
+  @apply w-1 h-6 rounded-full bg-gradient-to-b from-blue-500 to-emerald-500;
+}
+
+/* ===== Statistics Grid ===== */
+.stat-card {
+  @apply p-4 rounded-xl text-center transition-all;
+}
+
+.stat-value {
+  @apply text-2xl font-bold;
+}
+
+.stat-label {
+  @apply text-xs text-gray-500 uppercase tracking-wide mt-1;
+}
+
+/* ===== Scrollbar Styling ===== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, var(--color-ftdna) 0%, var(--color-yfull) 100%);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-primary);
+}
+
+/* ===== Tree Position Matcher ===== */
+.tree-path-column {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.tree-node {
+  @apply px-3 py-1.5 rounded-lg text-sm cursor-pointer transition-all mb-1;
+  @apply flex items-center justify-between;
+}
+
+.tree-node:hover {
+  transform: translateX(4px);
+}
+
+.tree-node-ftdna {
+  @apply bg-blue-50 text-blue-700 border border-blue-200;
+}
+
+.tree-node-yfull {
+  @apply bg-emerald-50 text-emerald-700 border border-emerald-200;
+}
+
+.tree-node-shared {
+  @apply bg-purple-100 text-purple-700 border-2 border-purple-400;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.2);
+}
+
+.tree-node-match-indicator {
+  @apply text-purple-500 font-bold ml-2;
+}
+
+/* ===== Context Panel ===== */
+.context-panel {
+  @apply rounded-2xl overflow-hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.context-panel-empty {
+  @apply opacity-60;
+}
+
+.context-panel-header {
+  @apply flex items-center gap-2 px-5 py-4 text-white font-semibold;
+  background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-primary) 50%, var(--color-primary-light) 100%);
+}
+
+.context-panel-body {
+  @apply p-4 space-y-5;
+}
+
+.context-section {
+  @apply space-y-2;
+}
+
+.context-section-title {
+  @apply text-xs font-semibold uppercase tracking-wider text-gray-500;
+}
+
+.context-parent-link {
+  @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium;
+  @apply bg-gradient-to-r from-blue-50 to-blue-100 text-blue-700 border border-blue-200;
+  @apply hover:from-blue-100 hover:to-blue-200 transition-all cursor-pointer;
+}
+
+.context-parent-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
+}
+
+.context-depth {
+  @apply text-xs text-gray-500 mt-1;
+}
+
+.context-ages {
+  @apply flex flex-col gap-2;
+}
+
+.context-age-badge {
+  @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium;
+}
+
+.context-age-formed {
+  @apply bg-gradient-to-r from-emerald-50 to-teal-50 text-emerald-700 border border-emerald-200;
+}
+
+.context-age-tmrca {
+  @apply bg-gradient-to-r from-purple-50 to-fuchsia-50 text-purple-700 border border-purple-200;
+}
+
+.context-stats-grid {
+  @apply grid grid-cols-2 gap-2;
+}
+
+.context-stat {
+  @apply flex items-center gap-2 p-3 rounded-xl;
+}
+
+.context-stat-ftdna {
+  @apply bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100;
+}
+
+.context-stat-ftdna svg {
+  @apply text-blue-500;
+}
+
+.context-stat-branches {
+  @apply bg-gradient-to-br from-purple-50 to-fuchsia-50 border border-purple-100;
+}
+
+.context-stat-branches svg {
+  @apply text-purple-500;
+}
+
+.context-stat-value {
+  @apply text-lg font-bold text-gray-800;
+}
+
+.context-stat-label {
+  @apply text-xs text-gray-500;
+}
+
+.context-links {
+  @apply flex flex-wrap gap-2;
+}
+
+.context-link {
+  @apply inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold;
+  @apply transition-all cursor-pointer no-underline;
+}
+
+.context-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.context-link-ftdna {
+  @apply bg-blue-500 text-white hover:bg-blue-600;
+}
+
+.context-link-yfull {
+  @apply bg-emerald-500 text-white hover:bg-emerald-600;
+}
+
+.context-link-isogg {
+  @apply bg-gray-200 text-gray-700 hover:bg-gray-300;
+}
+
+.context-children {
+  @apply flex flex-col gap-1.5;
+}
+
+.context-child-pill {
+  @apply flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium;
+  @apply bg-gradient-to-r from-gray-50 to-slate-50 text-gray-700 border border-gray-200;
+  @apply hover:from-blue-50 hover:to-indigo-50 hover:border-blue-200 hover:text-blue-700;
+  @apply transition-all cursor-pointer;
+}
+
+.context-child-pill:hover {
+  transform: translateX(4px);
+}
+
+.context-child-count {
+  @apply text-xs text-gray-400 ml-2;
+}
+
+.context-children-more {
+  @apply text-xs text-gray-400 mt-1;
+}
+
+/* Source-specific sections (FTDNA/YFull separated) */
+.context-source-section {
+  @apply p-3 rounded-xl;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.context-source-ftdna {
+  @apply bg-gradient-to-br from-blue-50 to-indigo-50;
+  border-left: 3px solid var(--color-ftdna);
+}
+
+.context-source-yfull {
+  @apply bg-gradient-to-br from-emerald-50 to-teal-50;
+  border-left: 3px solid var(--color-yfull);
+}
+
+.context-source-header {
+  @apply flex items-center justify-between mb-2;
+}
+
+.context-source-badge {
+  @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wide;
+}
+
+.context-source-badge.ftdna {
+  @apply bg-blue-500 text-white;
+}
+
+.context-source-badge.yfull {
+  @apply bg-emerald-500 text-white;
+}
+
+.context-source-link {
+  @apply p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-white/60 transition-all;
+}
+
+.context-source-stats {
+  @apply flex flex-wrap gap-2 mt-2;
+}
+
+.context-mini-stat {
+  @apply inline-flex items-center gap-1 text-xs text-gray-600;
+}
+
+.context-mini-stat svg {
+  @apply text-gray-400;
+}
+
+.context-children-compact {
+  @apply flex flex-wrap gap-1.5 mt-3;
+}
+
+.context-child-pill-small {
+  @apply px-2 py-1 rounded-md text-xs font-medium;
+  @apply bg-white/70 text-gray-700 border border-gray-200;
+  @apply hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700;
+  @apply transition-all cursor-pointer;
+}
+
+.context-child-pill-small.yfull {
+  @apply hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700;
+}
+
+/* New grid layout for child branches */
+.context-children-grid {
+  @apply flex flex-col gap-1 mt-3 max-h-48 overflow-y-auto;
+}
+
+.context-child-row {
+  @apply flex items-center justify-between w-full px-2.5 py-1.5 rounded-lg text-sm;
+  @apply bg-white/60 border border-gray-200 text-gray-700;
+  @apply hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700;
+  @apply transition-all cursor-pointer text-left;
+}
+
+.context-child-row.yfull {
+  @apply hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700;
+}
+
+.context-child-row:hover {
+  transform: translateX(2px);
+}
+
+.context-child-name {
+  @apply font-medium truncate;
+}
+
+.context-child-badge {
+  @apply flex-shrink-0 ml-2 px-1.5 py-0.5 rounded text-xs font-bold;
+  @apply bg-blue-100 text-blue-600;
+}
+
+.context-child-badge.yfull {
+  @apply bg-emerald-100 text-emerald-600;
+}
+
+.context-child-meta {
+  @apply flex items-center gap-2 flex-shrink-0;
+}
+
+.context-child-kits {
+  @apply text-xs text-blue-500 font-medium;
+}
+
+.context-child-kits::before {
+  content: '👤';
+  @apply mr-0.5;
+}
+
+.context-child-tmrca {
+  @apply text-xs text-emerald-600 font-medium;
+}
+
+.context-child-tmrca::after {
+  content: ' ybp';
+  @apply text-gray-400 font-normal;
+}
+
+.context-isogg-link {
+  @apply pt-2 border-t border-gray-200;
+}
+
+/* ===== Subtree Explorer ===== */
+.subtree-explorer {
+  @apply rounded-2xl overflow-hidden;
+  background: var(--color-surface-elevated);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+}
+
+.subtree-header {
+  @apply flex items-center justify-between w-full text-left px-5 py-4;
+  @apply cursor-pointer transition-all;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.05) 0%, rgba(59, 130, 246, 0.05) 100%);
+}
+
+.subtree-header:hover {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(59, 130, 246, 0.1) 100%);
+}
+
+.subtree-content {
+  @apply p-4;
+}
+
+.subtree-panels {
+  @apply grid grid-cols-1 lg:grid-cols-2 gap-4;
+}
+
+.subtree-panel {
+  @apply rounded-xl overflow-hidden;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.subtree-panel-ftdna {
+  border-left: 3px solid var(--color-ftdna);
+}
+
+.subtree-panel-yfull {
+  border-left: 3px solid var(--color-yfull);
+}
+
+.subtree-panel-header {
+  @apply flex items-center justify-between px-4 py-3;
+  @apply border-b border-gray-100;
+}
+
+.subtree-panel-title {
+  @apply flex items-center gap-2 font-semibold text-gray-700;
+}
+
+.subtree-source-badge {
+  @apply text-xs px-2 py-0.5 rounded-full;
+}
+
+.subtree-panel-actions {
+  @apply flex gap-1;
+}
+
+.subtree-action-btn {
+  @apply px-2 py-1 text-xs rounded transition-all;
+  @apply text-gray-500 hover:text-gray-700 hover:bg-gray-100;
+}
+
+.subtree-panel-body {
+  @apply p-3 max-h-80 overflow-y-auto;
+}
+
+.subtree-empty {
+  @apply text-center text-gray-400 py-8 text-sm;
+}
+
+/* Tree Node Styles */
+.subtree-node-wrapper {
+  @apply relative;
+}
+
+.subtree-node {
+  @apply flex items-center gap-1 py-1.5 px-2 rounded-lg mb-1;
+  @apply transition-all cursor-pointer;
+}
+
+.subtree-node:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.subtree-node:hover .subtree-search-icon {
+  @apply opacity-100;
+}
+
+.subtree-node-ftdna:hover {
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.subtree-node-yfull:hover {
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.subtree-expand-btn {
+  @apply flex-shrink-0 w-5 h-5 flex items-center justify-center rounded;
+  @apply text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition-all;
+}
+
+.subtree-expand-btn:disabled {
+  @apply opacity-30 cursor-default hover:bg-transparent;
+}
+
+.subtree-node-name {
+  @apply flex-1 text-sm font-medium text-left truncate;
+  @apply hover:text-blue-600 transition-colors;
+}
+
+.subtree-node-ftdna .subtree-node-name:hover {
+  color: var(--color-ftdna);
+}
+
+.subtree-node-yfull .subtree-node-name:hover {
+  color: var(--color-yfull);
+}
+
+.subtree-badges {
+  @apply flex items-center gap-1.5;
+}
+
+.subtree-badge {
+  @apply inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium;
+}
+
+.subtree-badge-kits {
+  @apply bg-blue-50 text-blue-600;
+}
+
+.subtree-badge-tmrca {
+  @apply bg-emerald-50 text-emerald-600;
+}
+
+.subtree-badge-children {
+  @apply bg-gray-100 text-gray-500 text-xs;
+  min-width: 18px;
+  text-align: center;
+}
+
+.subtree-search-icon {
+  @apply text-gray-400 opacity-0 transition-opacity flex-shrink-0;
+}
+
+/* Connecting lines for children */
+.subtree-children {
+  @apply relative ml-3 pl-3;
+  border-left: 2px solid rgba(0, 0, 0, 0.1);
+}
+
+.subtree-panel-ftdna .subtree-children {
+  border-left-color: rgba(59, 130, 246, 0.3);
+}
+
+.subtree-panel-yfull .subtree-children {
+  border-left-color: rgba(16, 185, 129, 0.3);
+}

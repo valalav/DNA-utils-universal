@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: 'standalone',
+  // output: 'standalone', // Disabled: npm start doesn't work with standalone
 
   // Optimize file watching to prevent unnecessary restarts
   webpack: (config, { dev, isServer }) => {
@@ -48,13 +48,27 @@ const nextConfig = {
   },
 
   async rewrites() {
+    const backendUrl = process.env.BACKEND_API_URL || 'http://localhost:9005';
+    const haploUrl = process.env.HAPLO_API_URL || 'http://localhost:9003';
+
     return [
+      // Haplo service endpoints (port 9003)
+      {
+        source: '/api/check-subclade',
+        destination: `${haploUrl}/api/check-subclade`,
+      },
+      {
+        source: '/api/batch-check-subclades',
+        destination: `${haploUrl}/api/batch-check-subclades`,
+      },
+      {
+        source: '/api/haplogroup-path/:path*',
+        destination: `${haploUrl}/api/haplogroup-path/:path*`,
+      },
+      // All other API requests go to backend (port 9005)
       {
         source: '/api/:path*',
-        // Эта настройка проксирует запросы к вашему haplo-серверу.
-        // Установите переменную окружения HAPLO_API_URL, чтобы указать на ваш API.
-        // Например: HAPLO_API_URL=http://192.168.10.187:9003
-        destination: `${process.env.BACKEND_API_URL || 'http://192.168.10.170:9005'}/api/:path*`,
+        destination: `${backendUrl}/api/:path*`,
       },
     ]
   }

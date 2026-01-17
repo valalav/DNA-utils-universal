@@ -106,6 +106,53 @@ const DatabaseInput: React.FC<DatabaseInputProps> = ({ onDataLoaded, onDataProce
     }
   }, [handleTextInput, onError]);
 
+  // Обработчик для FTDNA CSV файлов (kit number из имени файла)
+  const handleFTDNAUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setLoading(true);
+      setIsProcessing(true);
+
+      // Извлекаем kit number из имени файла: IN145116_YDNA_DYS_Results_20260116.csv
+      const kitNumberMatch = file.name.match(/^([A-Z0-9]+)_YDNA_DYS_Results_/i);
+      const kitNumber = kitNumberMatch ? kitNumberMatch[1] : `FTDNA_${Date.now()}`;
+
+      console.log(`📁 FTDNA файл: ${file.name}, Kit Number: ${kitNumber}`);
+
+      const text = await file.text();
+      const profiles = await parseCSVData(text);
+
+      // Устанавливаем kit number из имени файла для всех профилей
+      profiles.forEach((profile, index) => {
+        if (profile.kitNumber.startsWith('AUTO_')) {
+          profile.kitNumber = profiles.length > 1 ? `${kitNumber}_${index + 1}` : kitNumber;
+        }
+      });
+
+      await onDataLoaded(profiles);
+
+      const lastKitNumber = profiles.length > 0 ? profiles[profiles.length - 1].kitNumber : undefined;
+      onDataProcessed(lastKitNumber);
+
+      setPasteText('');
+      if (textareaRef.current) {
+        textareaRef.current.value = '';
+      }
+
+      console.log(`✅ FTDNA: Загружено ${profiles.length} профилей, Kit: ${kitNumber}`);
+
+    } catch (error) {
+      console.error('Error reading FTDNA file:', error);
+      onError(error instanceof Error ? error.message : 'Failed to read FTDNA file');
+    } finally {
+      setLoading(false);
+      setIsProcessing(false);
+      event.target.value = '';
+    }
+  }, [onDataLoaded, onDataProcessed, onError]);
+
   return (
     <Card>
       <CardContent className="space-y-4 p-4">
@@ -133,16 +180,28 @@ const DatabaseInput: React.FC<DatabaseInputProps> = ({ onDataLoaded, onDataProce
             )}
           </div>
           <div className="space-y-2">
-            <label className="inline-block px-4 py-2 bg-accent text-white rounded-md hover:bg-accent/90 transition-colors cursor-pointer">
-              <input
-                type="file"
-                accept=".csv"
-                onChange={handleFileUpload}
-                className="hidden"
-                disabled={loading}
-              />
-              {loading ? 'Загрузка...' : t('database.uploadCSV')}
-            </label>
+            <div className="flex gap-2">
+              <label className="inline-block px-4 py-2 bg-accent text-white rounded-md hover:bg-accent/90 transition-colors cursor-pointer text-sm">
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  disabled={loading}
+                />
+                {loading ? 'Загрузка...' : t('database.uploadCSV')}
+              </label>
+              <label className="inline-block px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition-colors cursor-pointer text-sm" title="Загрузить файл FTDNA формата (Kit из имени файла)">
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleFTDNAUpload}
+                  className="hidden"
+                  disabled={loading}
+                />
+                FTDNA
+              </label>
+            </div>
             <div className="text-sm text-text-secondary text-center">
               {loading ? t('database.loadingData') : (
                 recordCount > 0 ? t('database.profilesInDatabase', { count: recordCount }) : t('database.databaseEmpty')

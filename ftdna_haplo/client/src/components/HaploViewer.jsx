@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import apiClient from '../api-client';
-import { FilterPanel, CountrySelector } from './HaploFilters';
+import ContextPanel from './ContextPanel';
 import { HaploTree } from './HaploCharts';
-import { ChevronDown, ChevronUp, ExternalLink, AlertTriangle } from 'lucide-react';
+import SNPComparison from './SNPComparison';
+import TreePositionMatcher from './TreePositionMatcher';
+import SubtreeExplorer from './SubtreeExplorer';
+import { ChevronDown, ChevronUp, ExternalLink, AlertTriangle, Clock, GitBranch, Dna, GitCompare } from 'lucide-react';
 
 function HaploViewer() {
     const [searchTerm, setSearchTerm] = useState('');
@@ -10,7 +13,7 @@ function HaploViewer() {
     const [result, setResult] = useState(null);
     const [error, setError] = useState('');
     const [searchHistory, setSearchHistory] = useState([]);
-    const [selectedCountries, setSelectedCountries] = useState([]);
+    // ContextPanel handles its own state
     const [isLoading, setIsLoading] = useState(false);
     const [showGeography, setShowGeography] = useState(false);
     const [showVariants, setShowVariants] = useState(false);
@@ -37,7 +40,7 @@ function HaploViewer() {
                         limit: 10
                     }
                 });
-                
+
                 if (response.data && Array.isArray(response.data)) {
                     setSuggestions(response.data);
                 } else {
@@ -67,7 +70,7 @@ function HaploViewer() {
     const handleSearch = async (term) => {
         setIsLoading(true);
         setError('');
-        
+
         try {
             const searchUrl = `/search/${encodeURIComponent(term)}`;
             console.log('Search details:', {
@@ -76,7 +79,7 @@ function HaploViewer() {
                 url: searchUrl,
                 baseURL: apiClient.defaults.baseURL
             });
-            
+
             const response = await apiClient.get(searchUrl);
             console.log('Search response:', {
                 status: response.status,
@@ -84,7 +87,7 @@ function HaploViewer() {
                 headers: response.headers,
                 data: response.data
             });
-            
+
             if (response.data) {
                 setResult(response.data);
                 const newHistory = [term, ...searchHistory.filter(h => h !== term)].slice(0, 10);
@@ -105,27 +108,11 @@ function HaploViewer() {
         }
     };
 
-    const handleFilter = async (filters) => {
-        setIsLoading(true);
-        try {
-            const response = await apiClient.post('/haplogroups/filter', {
-                ...filters,
-                countries: selectedCountries
-            });
-            if (response.data) {
-                setResult({ filteredResults: response.data });
-            }
-        } catch (err) {
-            console.error('Filter error:', err);
-            setError(err.response?.data?.error || 'An unexpected error occurred while filtering.');
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    // FilterPanel removed - replaced with ContextPanel
 
     const getExternalUrl = (haplogroup, source) => {
         if (!haplogroup || typeof haplogroup !== 'string') return '#';
-        return source === 'ftdna' 
+        return source === 'ftdna'
             ? `https://discover.familytreedna.com/y-dna/${haplogroup}/classic`
             : `https://www.yfull.com/tree/${haplogroup}/`;
     };
@@ -141,9 +128,8 @@ function HaploViewer() {
 
     const SourceBadge = ({ source, matchInfo }) => (
         <div className="flex items-center gap-2">
-            <span className={`px-2 py-0.5 text-xs font-medium rounded ${
-                source === 'ftdna' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
-            }`}>
+            <span className={`badge ${source === 'ftdna' ? 'badge-ftdna' : 'badge-yfull'
+                }`}>
                 {source.toUpperCase()}
             </span>
             {matchInfo && matchInfo.confidence < 1 && (
@@ -156,7 +142,7 @@ function HaploViewer() {
 
     const MatchingInfo = ({ details }) => {
         if (!details || !details.matchInfo || details.matchInfo.confidence === 1) return null;
-        
+
         return (
             <div className="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded text-sm">
                 <div className="flex items-center gap-2">
@@ -175,28 +161,28 @@ function HaploViewer() {
         <div className="container mx-auto p-4">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2">
-                    {/* Search Box */}
-                    <div className="bg-white p-4 rounded-lg shadow mb-6">
+                    {/* Search Box - Glass Card */}
+                    <div className="glass-card glass-card-hover rounded-2xl p-6 mb-6">
                         <div className="relative">
-                            <input 
-                                type="text" 
+                            <input
+                                type="text"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder="Enter SNP or haplogroup name"
-                                className="w-full p-2 border rounded"
+                                placeholder="Enter SNP or haplogroup name (e.g., R-M269, FT12345)"
+                                className="search-input text-lg"
                                 onKeyPress={(e) => {
                                     if (e.key === 'Enter') {
                                         handleSearch(searchTerm);
                                     }
                                 }}
                             />
-                            
+
                             {suggestions.length > 0 && (
-                                <div className="absolute w-full bg-white border mt-1 rounded shadow-lg z-10">
+                                <div className="absolute w-full glass-card mt-2 rounded-xl shadow-xl z-10 overflow-hidden">
                                     {suggestions.map((suggestion, index) => (
                                         <div
                                             key={index}
-                                            className="p-2 hover:bg-gray-100 cursor-pointer"
+                                            className="p-3 hover:bg-blue-50/80 cursor-pointer transition-colors border-b border-gray-100 last:border-0"
                                             onClick={() => {
                                                 setSearchTerm(suggestion.value);
                                                 handleSearch(suggestion.value);
@@ -204,14 +190,14 @@ function HaploViewer() {
                                             }}
                                         >
                                             <div className="flex items-center justify-between">
-                                                <span className="font-medium">{suggestion.value}</span>
+                                                <span className="font-semibold text-gray-800">{suggestion.value}</span>
                                                 <div className="flex gap-1">
                                                     {suggestion.sources.map(source => (
                                                         <SourceBadge key={source} source={source} />
                                                     ))}
                                                 </div>
                                             </div>
-                                            <div className="text-sm text-gray-600">
+                                            <div className="text-sm text-gray-500 mt-0.5">
                                                 {suggestion.haplogroup}
                                             </div>
                                         </div>
@@ -221,26 +207,37 @@ function HaploViewer() {
                         </div>
 
                         <div className="mt-4">
-                            <button 
+                            <button
                                 onClick={() => handleSearch(searchTerm)}
-                                className="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-blue-300"
+                                className="px-6 py-2.5 gradient-ftdna text-white rounded-xl font-semibold hover:opacity-90 transition-all shadow-lg shadow-blue-500/25 disabled:opacity-50 disabled:cursor-not-allowed"
                                 disabled={isLoading}
                             >
-                                {isLoading ? 'Searching...' : 'Search'}
+                                {isLoading ? (
+                                    <span className="flex items-center gap-2">
+                                        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                                        </svg>
+                                        Searching...
+                                    </span>
+                                ) : 'Search'}
                             </button>
                         </div>
                     </div>
 
-                    {/* Search History */}
+                    {/* Recent Searches - Pills */}
                     {searchHistory.length > 0 && (
-                        <div className="bg-white p-4 rounded-lg shadow mb-6">
-                            <h3 className="font-medium mb-2">Recent Searches</h3>
+                        <div className="glass-card rounded-2xl p-4 mb-6">
+                            <h3 className="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                                <Clock className="w-4 h-4" />
+                                Recent Searches
+                            </h3>
                             <div className="flex flex-wrap gap-2">
                                 {searchHistory.map((item, index) => (
                                     <button
                                         key={index}
                                         onClick={() => handleSearch(item)}
-                                        className="px-3 py-1 bg-gray-100 rounded hover:bg-gray-200 text-sm"
+                                        className="pill pill-ftdna"
                                     >
                                         {item}
                                     </button>
@@ -251,54 +248,70 @@ function HaploViewer() {
 
                     {/* Error Display */}
                     {error && (
-                        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded mb-6">
-                            {error}
+                        <div className="glass-card border-l-4 border-red-500 text-red-700 p-4 rounded-xl mb-6 flex items-center gap-3">
+                            <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                            <span>{error}</span>
                         </div>
                     )}
 
                     {/* Results */}
                     {result && (
                         <div className="space-y-6">
-                            <div className="bg-white p-4 rounded-lg shadow">
-                                <div className="flex items-center justify-between mb-4">
-                                    <h2 className="text-xl font-bold">{result.name}</h2>
-                                    <div className="flex gap-2">
+                            <div className="glass-card glass-card-hover rounded-2xl p-6">
+                                {/* Header with TMRCA Badge */}
+                                <div className="flex items-start justify-between mb-6">
+                                    <div>
+                                        <div className="flex items-center gap-4">
+                                            <h2 className="text-2xl font-bold text-gray-900">{result.name}</h2>
+                                            {/* TMRCA Badge */}
+                                            {result.yfullDetails?.statistics?.tmrca && (
+                                                <span className="badge badge-tmrca flex items-center gap-1">
+                                                    <Clock className="w-3.5 h-3.5" />
+                                                    {result.yfullDetails.statistics.tmrca.toLocaleString()} ybp
+                                                </span>
+                                            )}
+                                        </div>
+                                        {result.yfullDetails?.statistics?.formed && (
+                                            <p className="text-sm text-gray-500 mt-1">
+                                                Formed {result.yfullDetails.statistics.formed.toLocaleString()} years ago
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div className="flex gap-3">
                                         <a
                                             href={getExternalUrl(result.name, 'ftdna')}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="flex items-center text-sm text-blue-600 hover:text-blue-800"
-                                        >
-                                            FTDNA <ExternalLink className="w-4 h-4 ml-1" />
+                                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors font-medium text-sm">
+                                            FTDNA <ExternalLink className="w-4 h-4" />
                                         </a>
                                         <a
                                             href={getExternalUrl(result.name, 'yfull')}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="flex items-center text-sm text-green-600 hover:text-green-800"
-                                        >
-                                            YFull <ExternalLink className="w-4 h-4 ml-1" />
+                                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors font-medium text-sm">
+                                            YFull <ExternalLink className="w-4 h-4" />
                                         </a>
                                     </div>
                                 </div>
 
                                 {/* Paths Section */}
                                 <div className="mb-6">
-                                    <h3 className="font-medium mb-3">Haplogroup Paths</h3>
+                                    <h3 className="section-header">Haplogroup Paths</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* FTDNA Path */}
                                         {result.ftdnaDetails?.path && (
-                                            <div className="border rounded-lg p-3">
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <SourceBadge 
-                                                        source="ftdna" 
+                                            <div className="card-ftdna rounded-xl p-4">
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <SourceBadge
+                                                        source="ftdna"
                                                         matchInfo={result.ftdnaDetails.matchInfo}
                                                     />
                                                     <a
                                                         href={result.ftdnaDetails.url}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="text-blue-600 hover:text-blue-800"
+                                                        className="text-blue-500 hover:text-blue-700 transition-colors"
                                                     >
                                                         <ExternalLink className="w-4 h-4" />
                                                     </a>
@@ -306,7 +319,7 @@ function HaploViewer() {
                                                 <div className="text-sm text-gray-600 break-words">
                                                     {result.ftdnaDetails?.path?.nodes && result.ftdnaDetails.path.nodes.map((node, index) => (
                                                         <span key={node.id}>
-                                                            <span 
+                                                            <span
                                                                 className="hover:text-blue-600 cursor-pointer"
                                                                 onClick={() => handleSearch(node.name)}
                                                             >
@@ -322,9 +335,9 @@ function HaploViewer() {
 
                                         {/* YFull Path */}
                                         {result.yfullDetails?.path && (
-                                            <div className="border rounded-lg p-3">
-                                                <div className="flex items-center justify-between mb-2">
-                                                    <SourceBadge 
+                                            <div className="card-yfull rounded-xl p-4">
+                                                <div className="flex items-center justify-between mb-3">
+                                                    <SourceBadge
                                                         source="yfull"
                                                         matchInfo={result.yfullDetails.matchInfo}
                                                     />
@@ -332,7 +345,7 @@ function HaploViewer() {
                                                         href={result.yfullDetails.url}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
-                                                        className="text-green-600 hover:text-green-800"
+                                                        className="text-emerald-500 hover:text-emerald-700 transition-colors"
                                                     >
                                                         <ExternalLink className="w-4 h-4" />
                                                     </a>
@@ -340,13 +353,13 @@ function HaploViewer() {
                                                 <div className="text-sm text-gray-600 break-words">
                                                     {result.yfullDetails?.path?.nodes && result.yfullDetails.path.nodes.map((node, index) => (
                                                         <span key={node.id}>
-                                                            <span 
-                                                                className="hover:text-green-600 cursor-pointer"
+                                                            <span
+                                                                className="path-node hover:text-emerald-600"
                                                                 onClick={() => handleSearch(node.name)}
                                                             >
                                                                 {node.name}
                                                             </span>
-                                                            {index < result.yfullDetails.path.nodes.length - 1 && ' > '}
+                                                            {index < result.yfullDetails.path.nodes.length - 1 && <span className="path-separator">›</span>}
                                                         </span>
                                                     ))}
                                                 </div>
@@ -358,7 +371,7 @@ function HaploViewer() {
 
                                 {/* Statistics Section */}
                                 <div className="mb-6">
-                                    <h3 className="font-medium mb-3">Statistics</h3>
+                                    <h3 className="section-header">Statistics</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         {/* FTDNA Statistics */}
                                         {result.ftdnaDetails?.statistics && (
@@ -377,7 +390,7 @@ function HaploViewer() {
                                                         <span className="text-gray-600">Sub-branches:</span>
                                                         <span className="ml-2 font-medium">
                                                             {result.ftdnaDetails.statistics.subBranches.toLocaleString()}
-															                                                        </span>
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>
@@ -412,7 +425,28 @@ function HaploViewer() {
                                     </div>
                                 </div>
 
-                                {/* Variants Section */}
+                                {/* SNP Comparison - NEW */}
+                                <SNPComparison
+                                    ftdnaVariants={result.ftdnaDetails?.variants || []}
+                                    yfullVariants={result.yfullDetails?.variants || []}
+                                    onSearch={handleSearch}
+                                />
+
+                                {/* Cross-Tree Position Matcher - NEW */}
+                                <TreePositionMatcher
+                                    ftdnaPath={result.ftdnaDetails?.path}
+                                    yfullPath={result.yfullDetails?.path}
+                                    onSearch={handleSearch}
+                                />
+
+                                {/* Subtree Explorer - NEW */}
+                                <SubtreeExplorer
+                                    ftdnaTree={result.ftdnaDetails?.treeData}
+                                    yfullTree={result.yfullDetails?.treeData}
+                                    onSearch={handleSearch}
+                                />
+
+                                {/* Variants Section (Legacy - kept for detailed view) */}
                                 {(result.ftdnaDetails?.variants || result.yfullDetails?.variants) && (
                                     <div className="mb-6">
                                         <button
@@ -440,7 +474,7 @@ function HaploViewer() {
                                                 <ChevronDown className="w-5 h-5" />
                                             )}
                                         </button>
-                                        
+
                                         {showVariants && (
                                             <div className="space-y-4">
                                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -474,7 +508,7 @@ function HaploViewer() {
                                                                 {result.yfullDetails.variants.map((variant, index) => (
                                                                     <Tooltip
                                                                         key={`yfull-${index}`}
-                                                                        text={variant.alternativeNames?.length ? 
+                                                                        text={variant.alternativeNames?.length ?
                                                                             `Also known as: ${variant.alternativeNames.join(', ')}` : undefined}
                                                                     >
                                                                         <button
@@ -508,7 +542,7 @@ function HaploViewer() {
                                                             <ChevronDown className="w-5 h-5" />
                                                         )}
                                                     </button>
-                                                    
+
                                                     {showDetails && (
                                                         <div className="p-3 border-t">
                                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -660,11 +694,11 @@ function HaploViewer() {
                                                 <ChevronDown className="w-5 h-5" />
                                             )}
                                         </button>
-                                        
+
                                         {showGeography && (
                                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                                 {result.ftdnaDetails.geography.countries.map((country, index) => (
-                                                    <div 
+                                                    <div
                                                         key={index}
                                                         className="flex justify-between p-2 bg-gray-50 rounded"
                                                     >
@@ -677,38 +711,34 @@ function HaploViewer() {
                                     </div>
                                 )}
 
-                                    {(result.ftdnaDetails?.treeData || result.yfullDetails?.treeData) && (
-                                        <div className="mt-6 flex flex-col space-y-6">
-                                            {result.ftdnaDetails?.treeData && (
-                                                <div>
-                                                    <h3 className="font-medium mb-3">FTDNA Haplogroup Tree</h3>
-                                                    <HaploTree data={result.ftdnaDetails.treeData} />
-                                                </div>
-                                            )}
-                                            {result.yfullDetails?.treeData && (
-                                                <div>
-                                                    <h3 className="font-medium mb-3">YFull Haplogroup Tree</h3>
-                                                    <HaploTree data={result.yfullDetails.treeData} />
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                                        </div>
-                                                    </div>
-                                                )}
+                                {(result.ftdnaDetails?.treeData || result.yfullDetails?.treeData) && (
+                                    <div className="mt-6 flex flex-col space-y-6">
+                                        {result.ftdnaDetails?.treeData && (
+                                            <div>
+                                                <h3 className="font-medium mb-3">FTDNA Haplogroup Tree</h3>
+                                                <HaploTree data={result.ftdnaDetails.treeData} />
                                             </div>
-
-                                            {/* Sidebar */}
-                                            <div className="space-y-6">
-                                                <FilterPanel onApplyFilters={handleFilter} />
-                                                <CountrySelector
-                                                    selectedCountries={selectedCountries}
-                                                    onCountryChange={setSelectedCountries}
-                                                />
+                                        )}
+                                        {result.yfullDetails?.treeData && (
+                                            <div>
+                                                <h3 className="font-medium mb-3">YFull Haplogroup Tree</h3>
+                                                <HaploTree data={result.yfullDetails.treeData} />
                                             </div>
-                                        </div>
+                                        )}
                                     </div>
-                                );
-                                }
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Sidebar - Context Panel */}
+                <div className="space-y-6">
+                    <ContextPanel result={result} onSearch={handleSearch} />
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export default HaploViewer;

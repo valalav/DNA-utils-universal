@@ -17,6 +17,7 @@ interface AdvancedMatchesTableProps {
   onHaplogroupClick?: (haplogroup: string) => void;
   onHaplogroupInfo?: (haplogroup: string) => void;
   onEditProfile?: (kitNumber: string) => void;
+  markerCount?: number;  // Y37=37, Y67=67, etc.
 }
 
 // FTDNA marker order (111 markers)

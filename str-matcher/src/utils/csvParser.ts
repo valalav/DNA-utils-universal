@@ -32,8 +32,19 @@ export const parseCSVData = async (csvText: string): Promise<STRProfile[]> => {
       h.toLowerCase() === 'subclade'
     );
 
+    // Создаем карту заголовков -> индексы маркеров (case-insensitive)
+    const headerToMarkerMap: Record<number, string> = {};
+    headers.forEach((header, index) => {
+      const normalizedHeader = header.toUpperCase();
+      const matchedMarker = markers.find(m => m.toUpperCase() === normalizedHeader);
+      if (matchedMarker) {
+        headerToMarkerMap[index] = matchedMarker;
+      }
+    });
+
     // Проверяем наличие хотя бы ID/Kit колонки или маркеров
-    const hasMarkers = headers.some(h => markers.includes(h));
+    const hasMarkers = Object.keys(headerToMarkerMap).length > 0;
+    console.log(`🧬 Найдено ${Object.keys(headerToMarkerMap).length} маркеров из ${markers.length}`);
     if (kitIndex === -1 && !hasMarkers) {
       throw new Error('No kit number column or markers found');
     }
@@ -66,10 +77,12 @@ export const parseCSVData = async (csvText: string): Promise<STRProfile[]> => {
       if (countryIndex >= 0) profile.country = values[countryIndex];
       if (haplogroupIndex >= 0) profile.haplogroup = values[haplogroupIndex];
 
-      // Собираем маркеры
-      headers.forEach((header, index) => {
-        if (markers.includes(header) && values[index]) {
-          profile.markers[header] = values[index];
+      // Собираем маркеры (используем case-insensitive карту)
+      Object.entries(headerToMarkerMap).forEach(([indexStr, marker]) => {
+        const index = parseInt(indexStr);
+        const value = values[index];
+        if (value && value.trim()) {
+          profile.markers[marker] = value.trim().replace(/"/g, '');
         }
       });
 

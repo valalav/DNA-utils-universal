@@ -44,7 +44,7 @@ export const useHaplogroups = () => {
                 return false;
             }
         }
-        
+
         return haplogroup === filterHaplogroup;
     };
 

@@ -11,6 +11,7 @@ import DataRepositories from './DataRepositories';
 import { useTranslation } from '@/hooks/useTranslation';
 import DatabaseInput from './DatabaseInput';
 import { useSTRMatcher } from '@/hooks/useSTRMatcher';
+import { useSessionCache } from '@/hooks/useSessionCache';
 import { markerOperations } from '@/utils/markerOperations';
 import { SearchSettings } from './SearchSettings';
 import type { STRMatch, STRProfile } from '@/utils/constants';
@@ -55,10 +56,13 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
 
   // Search Config
   const [markerCount, setMarkerCount] = useState<12 | 25 | 37 | 67 | 111>(37);
-  const [maxDistance, setMaxDistance] = useState<number>(5);
-  const [maxResults, setMaxResults] = useState<number>(150);
+  const [maxDistance, setMaxDistance] = useState<number>(25);
+  const [maxResults, setMaxResults] = useState<number>(1500);
+
+  // Session Cache for large result sets
+  const { sessionMode, setSessionMode, cachedMatches, cacheMatches, clearCache, cacheInfo } = useSessionCache();
   const [strictHaplogroupMode, setStrictHaplogroupMode] = useState(false); // ✅ New State
-  const [majorHaploOnly, setMajorHaploOnly] = useState(false); // ✅ Filter by major haplogroup (first letter)
+  const [majorHaploOnly, setMajorHaploOnly] = useState(true); // ✅ Filter by major haplogroup (first letter) - ON by default
 
   // Search Data
   const [searchMode, setSearchMode] = useState<'kit' | 'markers'>('kit');
@@ -257,8 +261,103 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
     return merged.sort((a, b) => a.distance - b.distance);
   }, [importedProfiles]);
 
+  // 🔵 Local GD calculation for session mode
+  const calculateLocalGD = useCallback((queryMarkers: Record<string, string>, targetMarkers: Record<string, string>, panelMarkers: string[]): { distance: number; comparedMarkers: number } => {
+    const panelSet = new Set(panelMarkers);
+    let distance = 0;
+    let compared = 0;
+
+    for (const marker of panelMarkers) {
+      const qVal = queryMarkers[marker];
+      const tVal = targetMarkers[marker];
+
+      if (qVal && tVal) {
+        compared++;
+        // Handle multi-value markers (e.g., "14-15" or "14,15")
+        const qParts = String(qVal).split(/[-,]/).map(v => v.trim()).filter(v => v);
+        const tParts = String(tVal).split(/[-,]/).map(v => v.trim()).filter(v => v);
+
+        // Count differences for each position
+        const maxLen = Math.max(qParts.length, tParts.length);
+        for (let i = 0; i < maxLen; i++) {
+          const q = qParts[i] || qParts[qParts.length - 1];
+          const t = tParts[i] || tParts[tParts.length - 1];
+          if (q !== t) distance++;
+        }
+      }
+    }
+
+    return { distance, comparedMarkers: compared };
+  }, []);
+
   const handleSearchByKit = useCallback(async () => {
     if (!kitNumber.trim()) {
+      return;
+    }
+
+    // 🔵 SESSION MODE: Calculate GD locally against cached matches
+    if (sessionMode && cachedMatches.length > 0) {
+      console.log("📦 Session mode: searching locally with GD calculation");
+
+      // Step 1: Get query profile from cache, imports, or DB
+      let queryProfile: STRProfile | null = null;
+
+      // Check if it's in cached matches first
+      const cachedProfile = cachedMatches.find(m => m.profile?.kitNumber === kitNumber.trim());
+      if (cachedProfile) {
+        queryProfile = cachedProfile.profile;
+      } else {
+        // Check imports
+        queryProfile = importedProfiles.find(p => p.kitNumber === kitNumber.trim()) || null;
+      }
+
+      // If not found locally, fetch from DB
+      if (!queryProfile) {
+        queryProfile = await getProfile(kitNumber.trim());
+        if (!queryProfile) {
+          setError(`Profile with kit number ${kitNumber} not found in database`);
+          setLoading(false);
+          return;
+        }
+      }
+
+      // Step 2: Filter query markers by panel
+      const panelMarkers = markerGroups[markerCount as keyof typeof markerGroups] || [];
+      const panelMarkerSet: Set<string> = new Set(panelMarkers as unknown as string[]);
+      const filteredQueryMarkers = Object.fromEntries(
+        Object.entries(queryProfile.markers).filter(([marker]) =>
+          panelMarkerSet.has(marker)
+        )
+      );
+
+      // Update profile display
+      setProfile({ ...queryProfile, markers: filteredQueryMarkers });
+      setCustomMarkers(filteredQueryMarkers);
+
+      // Step 3: Calculate GD for each cached match
+      const matchesWithGD: STRMatch[] = cachedMatches
+        .filter(m => m.profile?.kitNumber !== queryProfile!.kitNumber) // Exclude self
+        .map(match => {
+          const { distance, comparedMarkers } = calculateLocalGD(
+            filteredQueryMarkers,
+            match.profile.markers,
+            panelMarkers as unknown as string[]
+          );
+          return {
+            ...match,
+            distance,
+            comparedMarkers,
+            identicalMarkers: comparedMarkers - distance,
+            percentIdentical: comparedMarkers > 0 ? ((comparedMarkers - distance) / comparedMarkers) * 100 : 0,
+          };
+        })
+        .filter(m => m.distance <= maxDistance) // Apply GD filter
+        .sort((a, b) => a.distance - b.distance); // Sort by distance
+
+      console.log(`📦 Session mode: found ${matchesWithGD.length} matches within GD=${maxDistance}`);
+
+      setMatches(matchesWithGD);
+      setFilteredMatches(matchesWithGD);
       return;
     }
 
@@ -270,7 +369,8 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
       if (!foundProfile) {
         foundProfile = await getProfile(kitNumber.trim());
         if (!foundProfile) {
-          alert(`Profile with kit number ${kitNumber} not found`);
+          setError(`Profile with kit number ${kitNumber} not found in database`);
+          setLoading(false);
           return;
         }
       }
@@ -406,7 +506,8 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
       if (!foundProfile) {
         foundProfile = await getProfile(clickedKitNumber);
         if (!foundProfile) {
-          alert(`Profile with kit number ${clickedKitNumber} not found`);
+          setError(`Profile with kit number ${clickedKitNumber} not found in database`);
+          setLoading(false);
           return;
         }
       }
@@ -568,7 +669,7 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
   }, [handleApplyFilter]);
 
   // Determine which matches to display
-  const displayedMatches = isFilterActive ? filteredMatches : matches;
+  const displayedMatches = sessionMode && cachedMatches.length > 0 ? cachedMatches : (isFilterActive ? filteredMatches : matches);
 
   // Update filtered matches when main matches change
   useEffect(() => {
@@ -969,7 +1070,39 @@ const BackendSearch: React.FC<BackendSearchProps> = () => {
     {/* Matches Results - Full Width */}
     {matches.length > 0 && (
       <div className="w-full bg-white shadow-lg mt-4 overflow-x-auto py-4">
+
+        {/* Session Cache Controls - Compact Bar */}
+        <div className="flex items-center gap-3 px-4 py-2 bg-gray-50 border-b text-sm">
+          <span className="text-gray-600">📊 {matches.length} matches</span>
+          {cacheInfo.count > 0 && (
+            <>
+              <span className="text-blue-600">📦 {cacheInfo.count} cached</span>
+              <label className="flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={sessionMode}
+                  onChange={(e) => setSessionMode(e.target.checked)}
+                  className="w-4 h-4"
+                />
+                <span className="text-green-700 font-medium">Use Session</span>
+              </label>
+            </>
+          )}
+          <button
+            onClick={() => cacheMatches(matches, profile?.kitNumber)}
+            disabled={matches.length === 0}
+            className="px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600 disabled:opacity-50"
+          >
+            💾 Cache
+          </button>
+          {cacheInfo.count > 0 && (
+            <button onClick={clearCache} className="px-2 py-1 bg-gray-400 text-white rounded text-xs hover:bg-gray-500">
+              🗑️
+            </button>
+          )}
+        </div>
         <AdvancedMatchesTable
+          markerCount={markerCount}
           matches={displayedMatches}
           query={profile}
           showOnlyDifferences={true}

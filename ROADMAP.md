@@ -10,6 +10,16 @@
     *   Secure endpoints for external sites to query minimal dataset.
 *   **Feature**: Haplogroup Tree v2
     *   Sync with latest YFull/FTDNA trees automatically.
+*   **UI/UX**: On-Demand Rarity Button
+    *   Кнопка "🎨 Rarity" для расчёта частоты маркеров по выборке.
+    *   По умолчанию отключена для производительности.
+    *   Подсветка редких значений цветом (extremely-rare → common).
+*   **Performance**: Bloom Filter для Kit Lookup
+    *   Быстрая проверка существования kit_number перед SQL запросом.
+    *   Цель: моментальный ответ "NOT FOUND" без обращения к БД.
+*   **UI/UX**: Tolerance Filter (±N)
+    *   Stepper для фильтрации маркеров с допусками ±1, ±2.
+    *   Откачен в v1.1.8 из-за UI constraints, требует компактную реализацию.
 
 ## 🔵 Completed / In Review
 *   **Feature**: JSON Match Export (for WP Integration)

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-const BACKEND_URL = process.env.BACKEND_API_URL || 'http://192.168.10.170:9005'
-const HAPLO_URL = process.env.HAPLO_API_URL || 'http://192.168.10.170:9003'
+const BACKEND_URL = process.env.BACKEND_API_URL || 'http://localhost:9005'
+const HAPLO_URL = process.env.HAPLO_API_URL || 'http://localhost:9003'
 
 export async function middleware(request: NextRequest) {
   // Обрабатываем только запросы к /api/*
@@ -11,9 +11,11 @@ export async function middleware(request: NextRequest) {
 
     // Route haplogroup-related requests to haplogroup service (port 9003)
     const isHaploRequest = path.startsWith('/api/haplogroup') ||
-                           path.startsWith('/api/autocomplete') ||
-                           path.startsWith('/api/path/') ||
-                           path.startsWith('/api/tree/')
+      path.startsWith('/api/autocomplete') ||
+      path.startsWith('/api/path/') ||
+      path.startsWith('/api/tree/') ||
+      path === '/api/check-subclade' ||
+      path === '/api/batch-check-subclades'
     const targetUrl = isHaploRequest ? HAPLO_URL : BACKEND_URL
 
     // Извлекаем ключ из query параметров (пробуем разные имена)

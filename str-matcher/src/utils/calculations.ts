@@ -305,7 +305,7 @@ export async function processMatches(matches: Match[], filters: Filters): Promis
 
     console.log(`📡 Отправляем batch запрос для ${uniqueHaplogroups.size} уникальных гаплогрупп`);
 
-    const response = await apiClient.post<{ results: Record<string, boolean> }>(`/api/batch-check-subclades`, batchPayload);
+    const response = await apiClient.post<{ results: Record<string, boolean> }>(`/batch-check-subclades`, batchPayload);
     const results = response.data.results;
 
     // Получаем субклады (дети)
@@ -325,7 +325,7 @@ export async function processMatches(matches: Match[], filters: Filters): Promis
 
       for (const filterHaplo of filters.haplogroups) {
         try {
-          const response = await apiClient.get(`/api/haplogroup-path/${filterHaplo}`);
+          const response = await apiClient.get(`/haplogroup-path/${filterHaplo}`);
 
           // Извлекаем предков из FTDNA дерева (с вариантами)
           const ftdnaNodes = response.data?.ftdnaDetails?.path?.nodes || [];
@@ -426,7 +426,7 @@ async function processMatchesWithCache(matches: Match[], filters: Filters): Prom
       try {
         apiCalls++;
         // Используем относительный путь - Next.js проксирует к API серверу
-        const response = await apiClient.post<{ isSubclade: boolean }>(`/api/check-subclade`, {
+        const response = await apiClient.post<{ isSubclade: boolean }>(`/check-subclade`, {
           haplogroup: match.haplogroup,
           parentHaplogroup: filterHaplo
         });

@@ -22,6 +22,7 @@ class HaplogroupService {
                         path: details.path,
                         url: `https://discover.familytreedna.com/y-dna/${term}/tree`,
                         statistics: details.statistics,
+                        variants: details.variants || [],
                         treeData: this.ftdnaTree.getSubtree(ftdnaNode.haplogroupId)
                     };
                 }
@@ -39,8 +40,11 @@ class HaplogroupService {
                         path: details.path,
                         url: `https://www.yfull.com/tree/${yfullNode.id}/`,
                         statistics: details.statistics,
+                        variants: details.variants || [],
                         searchedTerm: term,
-                        canonicalId: yfullNode.id
+                        canonicalId: yfullNode.id,
+                        children: details.children || [],
+                        treeData: this.yfullTree.getSubtree(yfullNode.id)
                     };
                 }
             }
@@ -58,8 +62,11 @@ class HaplogroupService {
                         path: details.path,
                         url: `https://www.yfull.com/tree/${yfullMatch.result.id}/`,
                         statistics: details.statistics,
+                        variants: details.variants || [],
                         matchedViaCrossTree: true,
-                        matchedSNP: yfullMatch.matchedSNP
+                        matchedSNP: yfullMatch.matchedSNP,
+                        children: details.children || [],
+                        treeData: this.yfullTree.getSubtree(yfullMatch.result.id)
                     };
                 }
             }
@@ -74,6 +81,7 @@ class HaplogroupService {
                         path: details.path,
                         url: `https://discover.familytreedna.com/y-dna/${ftdnaMatch.result.name}/tree`,
                         statistics: details.statistics,
+                        variants: details.variants || [],
                         treeData: this.ftdnaTree.getSubtree(ftdnaMatch.result.haplogroupId)
                     };
                 }

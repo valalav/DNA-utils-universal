@@ -62,11 +62,8 @@ const limiter = rateLimit({
 // Apply rate limiting to API routes
 app.use('/api/', limiter);
 
-// Appy API Key Authentication to all /api routes (except explicitly public ones if any)
-// Note: We'll modify apiKeyAuth.js to allow public endpoints if needed, or mount specific routes before this.
-// For now, secure EVERYTHING under /api/
-const { requireApiKey } = require('./middleware/apiKeyAuth');
-app.use('/api/', requireApiKey());
+// API Key Authentication - applied selectively to protected routes below
+const { requireApiKey, requireMasterKey } = require('./middleware/apiKeyAuth');
 
 // Slow down repeated requests
 const speedLimiter = slowDown({
@@ -126,15 +123,13 @@ app.use('/api/haplogroups', require('./routes/haplogroups'));
 // Database routes (haplogroup lists, statistics)
 app.use('/api/databases', require('./routes/databases'));
 
-// Sample management routes (with API key auth)
-app.use('/api/samples', require('./routes/samples'));
+// Sample management routes (protected with API key)
+app.use('/api/samples', requireApiKey(), require('./routes/samples'));
 
-// Admin API keys management (with master key auth) - must be BEFORE /api/admin
-app.use('/api/admin/keys', require('./routes/keys'));
-// Admin audit log (with master key auth) - must be BEFORE /api/admin
-app.use('/api/admin/audit', require('./routes/audit'));
-// Admin routes (statistics, maintenance)
-app.use('/api/admin', require('./routes/admin'));
+// Admin routes (protected with master key)
+app.use('/api/admin/keys', requireMasterKey, require('./routes/keys'));
+app.use('/api/admin/audit', requireMasterKey, require('./routes/audit'));
+app.use('/api/admin', requireApiKey(), require('./routes/admin'));
 
 // Error handling middleware
 app.use((error, req, res, next) => {

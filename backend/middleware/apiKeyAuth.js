@@ -97,7 +97,11 @@ function requireApiKey(requiredPermission = null) {
       if (requiredPermission) {
         const permissions = apiKeyRecord.permissions || {};
 
-        if (!permissions[requiredPermission]) {
+        // Check for wildcard (*) permission or specific permission
+        const hasWildcard = permissions['*'] === true;
+        const hasSpecificPermission = permissions[requiredPermission] === true;
+
+        if (!hasWildcard && !hasSpecificPermission) {
           return res.status(403).json({
             error: 'Insufficient permissions',
             message: `This API key does not have '${requiredPermission}' permission`,

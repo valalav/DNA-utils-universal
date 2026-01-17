@@ -121,15 +121,34 @@ class MatchingService {
       haplogroupFilter = null,
       includeSubclades = false,
       majorHaploOnly = false,  // NEW: filter by major haplogroup (first letter)
+      useHaploPrefilter = false,  // NEW: enable haplogroup pre-filtering for speedup
       useCache = true
     } = options;
     console.log(`🔍 findMatches called with maxResults=${maxResults}, maxDistance=${maxDistance}`);
-    // CRITICAL FIX: Validate marker values are numeric (prevents 40x slowdown)
+
+    // Filter out invalid marker values (prevents SQL errors)
+    // Valid formats: "13", "13.5", "13-14", "12-13-13-14" (multi-allele)
+    const validMarkerRegex = /^[0-9]+(\.[0-9]+)?(-[0-9]+(\.[0-9]+)?)*$/;
+    const cleanedMarkers = {};
+    let skippedMarkers = [];
+
     for (const [marker, value] of Object.entries(queryMarkers)) {
-      if (value && !/^[0-9]+(.[0-9]+)?(-[0-9]+(.[0-9]+)?)?$/.test(value.toString())) {
-        throw new Error(`Invalid marker value for ${marker}: "${value}" - must be numeric`);
+      if (!value || value.toString().trim() === '' || value === '?' || value === '-') {
+        continue; // Skip empty/placeholder values
+      }
+      if (validMarkerRegex.test(value.toString())) {
+        cleanedMarkers[marker] = value;
+      } else {
+        skippedMarkers.push(`${marker}:${value}`);
       }
     }
+
+    if (skippedMarkers.length > 0) {
+      console.warn(`⚠️ Skipped invalid markers: ${skippedMarkers.join(', ')}`);
+    }
+
+    // Use cleaned markers for search
+    queryMarkers = cleanedMarkers;
 
 
     // Generate cache key for this query
@@ -175,7 +194,7 @@ class MatchingService {
 
       // Use strict matching: only profiles with ALL query markers filled
       const query = `
-        SELECT * FROM find_matches_strict($1::jsonb, $2::integer, $3::integer, $4::integer, $5::text, $6::boolean, $7::boolean)
+        SELECT * FROM find_matches_strict($1::jsonb, $2::integer, $3::integer, $4::integer, $5::text, $6::boolean, $7::boolean, $8::boolean)
       `;
 
       console.log(`🔍 majorHaploOnly=${majorHaploOnly}, haplogroupFilter=${haplogroupFilter}`);
@@ -187,7 +206,8 @@ class MatchingService {
         effectiveCount, // $4: effective marker count
         haplogroupFilter,
         includeSubclades,
-        majorHaploOnly  // $7: NEW - filter by major haplogroup
+        majorHaploOnly,  // $7: filter by major haplogroup
+        useHaploPrefilter  // $8: NEW - enable haplogroup pre-filtering for speedup
       ];
 
       const result = await executeQuery(query, params);
@@ -274,16 +294,23 @@ class MatchingService {
 
   // Get profile by kit number with caching
   async getProfile(kitNumber) {
+    const startTotal = Date.now();
     const cacheKey = `profile:${kitNumber}`;
 
     try {
       // Check cache first
+      const startRedis = Date.now();
       const cached = await this.safeRedisGet(cacheKey);
+      const redisTime = Date.now() - startRedis;
+
       if (cached) {
+        console.log(`⏱️ getProfile(${kitNumber}): Redis HIT in ${redisTime}ms`);
         return JSON.parse(cached);
       }
+      console.log(`⏱️ getProfile(${kitNumber}): Redis MISS (${redisTime}ms)`);
 
       // Query database
+      const startDB = Date.now();
       const query = `
         SELECT kit_number, name, country, haplogroup, markers, created_at
         FROM ystr_profiles
@@ -291,8 +318,11 @@ class MatchingService {
       `;
 
       const result = await executeQuery(query, [kitNumber]);
+      const dbTime = Date.now() - startDB;
+      console.log(`⏱️ getProfile(${kitNumber}): DB query in ${dbTime}ms, rows=${result.rows.length}`);
 
       if (result.rows.length === 0) {
+        console.log(`⏱️ getProfile(${kitNumber}): NOT FOUND, total=${Date.now() - startTotal}ms`);
         return null;
       }
 
@@ -306,8 +336,11 @@ class MatchingService {
       };
 
       // Cache for 24 hours
+      const startCache = Date.now();
       await this.safeRedisSetEx(cacheKey, 86400, JSON.stringify(profile));
+      const cacheTime = Date.now() - startCache;
 
+      console.log(`⏱️ getProfile(${kitNumber}): FOUND, cached in ${cacheTime}ms, total=${Date.now() - startTotal}ms`);
       return profile;
 
     } catch (error) {
