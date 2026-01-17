@@ -54,12 +54,20 @@ description: Safe UI component development protocol - MANDATORY CHECKLIST
 
 ## ONLY AFTER ALL CHECKS PASS
 
-- [ ] **9. Git commit the working change**
+- [ ] **9. VISUAL CHECK — open browser and verify layout**
+  - Take screenshot or use browser_subagent to verify:
+    - Buttons are grouped together (not scattered)
+    - No overlapping elements  
+    - Text is readable, not cut off
+    - Responsive behavior works on different widths
+  - **IF LAYOUT IS BROKEN — FIX BEFORE REPORTING SUCCESS**
+
+- [ ] **10. Git commit the working change**
   ```bash
   git add -A && git commit -m "feat: [description of what works]"
   ```
 
-- [ ] **10. THEN report success to user**
+- [ ] **11. THEN report success to user**
 
 ---
 

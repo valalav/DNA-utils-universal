@@ -360,7 +360,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
     <div className="space-y-4">
       {/* Simple Header like in original */}
       <div className="bg-white rounded-lg shadow-md border border-gray-200 p-4">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-4 flex-wrap mb-2">
           <h2 className="text-lg font-bold text-gray-800">
             {t("geneticMatches.title", { count: filteredMatches.length, outOf: filteredMatches.length !== visibleMatches.length ? `of ${visibleMatches.length} ` : "" })}
           </h2>
