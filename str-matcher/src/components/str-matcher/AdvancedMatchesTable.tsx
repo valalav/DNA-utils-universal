@@ -574,7 +574,11 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                     return (
                       <td key={marker} className="border-r border-gray-300 px-0.5 py-1 text-center w-[35px] max-w-[35px] min-w-[35px]">
                         <div className={`text-xs font-bold px-0.5 py-0.5 rounded ${rarityClass || 'bg-white'}`} title={`${marker}: ${queryValue}`}>
-                          {queryValue}
+                          {String(queryValue).length > 4 ? (
+                            <span className="cursor-help">...</span>
+                          ) : (
+                            queryValue
+                          )}
                         </div>
                       </td>
                     );
@@ -745,7 +749,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                       <td key={marker} className="border-r border-gray-300 px-0.5 py-0.5 text-center w-[35px] max-w-[35px] min-w-[35px]">
                         <div
                           className={`text-xs font-bold px-0.5 py-0.5 rounded ${diff === 0
-                            ? rarityClass || 'bg-white'
+                            ? rarityClass || ''
                             : 'bg-white'
                             }`}
                           title={`${marker}: ${matchValue}`}
