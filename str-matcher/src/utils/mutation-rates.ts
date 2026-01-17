@@ -119,7 +119,7 @@ export const markerMutationRates: Record<string, number> = {
   'DYS576': 105,
   'DYS458': 106,
   'DYS712': 107,
-  'CDY': 109, // Combined a/b (average of 108 and 110)
+  'CDY': 120, // Forces CDY to be last (fastest) as requested
   'DYS449': 109,
   'DYS710': 111,
 };
