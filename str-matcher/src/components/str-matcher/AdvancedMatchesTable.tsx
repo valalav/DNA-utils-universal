@@ -183,7 +183,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
       case 'very-rare': return 'bg-orange-400 text-white';
       case 'rare': return 'bg-orange-200 text-gray-900';
       case 'uncommon': return 'bg-yellow-100 text-gray-900';
-      case 'common': return 'bg-white';
+      case 'common': return null;
       default: return null;
     }
   }, [markerRarities]);
@@ -751,7 +751,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                         {/* Only render content if there is a difference or a rarity class (color) */}
                         {(diff !== 0 || rarityClass) ? (
                           <div
-                            className={`text-xs font-bold px-0.5 py-0.5 rounded ${diff === 0
+                            className={`text-xs font-bold rounded min-h-[20px] flex items-center justify-center ${diff === 0
                               ? rarityClass || ''
                               : 'bg-white'
                               }`}
