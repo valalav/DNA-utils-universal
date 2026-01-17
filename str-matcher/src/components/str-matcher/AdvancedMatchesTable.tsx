@@ -53,6 +53,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
   const [showAllMarkers, setShowAllMarkers] = useState(false);
   const [markerFilters, setMarkerFilters] = useState<Record<string, boolean>>({});
   const [rarityEnabled, setRarityEnabled] = useState(false);  // On-Demand Rarity: disabled by default
+  const [raritySampleSize, setRaritySampleSize] = useState(100);  // Sample size for rarity calculation
 
   // Infinite scroll state
   const [visibleRowsCount, setVisibleRowsCount] = useState(INITIAL_ROWS);
@@ -100,8 +101,13 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
 
   // Calculate marker rarity based on frequency in visible matches
   // Only calculate when rarityEnabled is true (On-Demand Rarity)
+  // Use raritySampleSize to limit the sample for calculation
   const markerRarities = useMemo(() => {
     if (!rarityEnabled || !query || visibleMatches.length === 0) return {};
+
+    // Use only first N matches for rarity calculation
+    const sampleMatches = visibleMatches.slice(0, raritySampleSize);
+    if (sampleMatches.length === 0) return {};
 
     const rarities: Record<string, Record<string, MarkerRarity>> = {};
 
@@ -111,11 +117,11 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
       const queryValue = query.markers[marker];
 
       // Count how many matches have the same value for this marker
-      const matchingCount = visibleMatches.filter(match =>
+      const matchingCount = sampleMatches.filter(match =>
         match.profile?.markers[marker] === queryValue
       ).length;
 
-      const frequency = matchingCount / visibleMatches.length;
+      const frequency = matchingCount / sampleMatches.length;
 
       let level: MarkerRarity['level'] = 'common';
       if (frequency <= 0.04) level = 'extremely-rare';
@@ -127,7 +133,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
     });
 
     return rarities;
-  }, [rarityEnabled, query, visibleMatches]);
+  }, [rarityEnabled, raritySampleSize, query, visibleMatches]);
 
   // Get visible markers - ONLY show markers that differ in at least one match
   const visibleMarkers = useMemo(() => {
@@ -358,22 +364,38 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
           <h2 className="text-lg font-bold text-gray-800">
             {t("geneticMatches.title", { count: filteredMatches.length, outOf: filteredMatches.length !== visibleMatches.length ? `of ${visibleMatches.length} ` : "" })}
           </h2>
-          <button
-            onClick={exportToCSV}
-            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors shadow-sm"
-            title="Export matches to CSV"
-          >
-            <Download className="h-4 w-4" />
-            <span className="text-sm font-medium">Export CSV</span>
-          </button>
-          <button
-            onClick={() => setRarityEnabled(!rarityEnabled)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors shadow-sm ${rarityEnabled ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
-            title={rarityEnabled ? 'Disable rarity highlighting' : 'Enable rarity highlighting'}
-          >
-            <span className="text-lg">🎨</span>
-            <span className="text-sm font-medium">Rarity {rarityEnabled ? 'ON' : 'OFF'}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={exportToCSV}
+              className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors shadow-sm"
+              title="Export matches to CSV"
+            >
+              <Download className="h-4 w-4" />
+              <span className="text-sm font-medium">Export CSV</span>
+            </button>
+            <button
+              onClick={() => setRarityEnabled(!rarityEnabled)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-colors shadow-sm ${rarityEnabled ? 'bg-purple-600 text-white hover:bg-purple-700' : 'bg-gray-200 text-gray-700 hover:bg-gray-300'}`}
+              title={rarityEnabled ? 'Disable rarity highlighting' : 'Enable rarity highlighting'}
+            >
+              <span className="text-lg">🎨</span>
+              <span className="text-sm font-medium">Rarity {rarityEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+            {rarityEnabled && (
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-gray-600">Sample:</span>
+                <input
+                  type="number"
+                  value={raritySampleSize}
+                  onChange={(e) => setRaritySampleSize(Math.max(10, Math.min(500, parseInt(e.target.value) || 100)))}
+                  className="w-16 px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:border-purple-500"
+                  min="10"
+                  max="500"
+                  step="10"
+                />
+              </div>
+            )}
+          </div>
         </div>
         <p className="text-sm text-gray-600">
           {filteredMatches.length !== visibleMatches.length ? (
