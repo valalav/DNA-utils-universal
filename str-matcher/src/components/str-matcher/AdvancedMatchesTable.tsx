@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import type { STRMatch, STRProfile } from '@/utils/constants';
 import { calculateMarkerDifference } from '@/utils/calculations';
 import { palindromes } from '@/utils/constants';
@@ -45,9 +45,17 @@ interface MarkerRarity {
   level: 'common' | 'uncommon' | 'rare' | 'very-rare' | 'extremely-rare';
 }
 
+// Infinite scroll constants
+const INITIAL_ROWS = 30;
+const ROWS_INCREMENT = 30;
+
 const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, query, showOnlyDifferences = false, onKitNumberClick, onRemoveMarker, onHaplogroupClick, onHaplogroupInfo, onEditProfile }) => {
   const [showAllMarkers, setShowAllMarkers] = useState(false);
   const [markerFilters, setMarkerFilters] = useState<Record<string, boolean>>({});
+
+  // Infinite scroll state
+  const [visibleRowsCount, setVisibleRowsCount] = useState(INITIAL_ROWS);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const [copiedKitNumber, setCopiedKitNumber] = useState<string | null>(null);
   const { t } = useTranslation();
   const [hiddenKitNumbers, setHiddenKitNumbers] = useState<Set<string>>(() => {
@@ -195,6 +203,35 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
     });
   }, [visibleMatches, markerFilters, query]);
 
+  // Infinite scroll: displayed matches (limited by visibleRowsCount)
+  const displayedMatches = useMemo(() => {
+    return filteredMatches.slice(0, visibleRowsCount);
+  }, [filteredMatches, visibleRowsCount]);
+
+  // Reset visibleRowsCount when matches change (new search)
+  useEffect(() => {
+    setVisibleRowsCount(INITIAL_ROWS);
+  }, [matches]);
+
+  // Infinite scroll: IntersectionObserver for loading more rows
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const [entry] = entries;
+        if (entry.isIntersecting && displayedMatches.length < filteredMatches.length) {
+          setVisibleRowsCount(prev => Math.min(prev + ROWS_INCREMENT, filteredMatches.length));
+        }
+      },
+      { rootMargin: '100px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [displayedMatches.length, filteredMatches.length]);
+
   // Export matches to CSV
   const exportToCSV = useCallback(() => {
     if (!query) return;
@@ -333,6 +370,11 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
             <>{t("geneticMatches.filtered", { count: filteredMatches.length, total: visibleMatches.length })}</>
           ) : (
             <>{t("geneticMatches.found", { count: visibleMatches.length })}</>
+          )}
+          {displayedMatches.length < filteredMatches.length && (
+            <span className="ml-2 text-blue-600">
+              (загружено: {displayedMatches.length})
+            </span>
           )}
           {hiddenKitNumbers.size > 0 && (
             <span className="ml-2 text-orange-600">
@@ -508,7 +550,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                 </tr>
               )}
 
-              {filteredMatches.map((match, index) => (
+              {displayedMatches.map((match, index) => (
                 <tr
                   key={match.profile?.kitNumber || index}
                   className={`border-b border-gray-200 hover:bg-blue-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'
@@ -691,6 +733,15 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
               ))}
             </tbody>
           </table>
+        </div>
+
+        {/* Infinite scroll sentinel and status */}
+        <div ref={sentinelRef} className="py-4 text-center text-sm text-gray-500">
+          {displayedMatches.length < filteredMatches.length ? (
+            <span>Показано {displayedMatches.length} из {filteredMatches.length} — прокрутите для загрузки ещё</span>
+          ) : filteredMatches.length > 0 ? (
+            <span>Показаны все {filteredMatches.length} результатов</span>
+          ) : null}
         </div>
       </div>
 
