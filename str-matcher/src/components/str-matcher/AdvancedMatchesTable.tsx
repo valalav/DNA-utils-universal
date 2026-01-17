@@ -737,7 +737,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                     if (!matchValue || !queryValue) {
                       return (
                         <td key={marker} className="border-r border-gray-300 px-0.5 py-0.5 text-center w-[35px] max-w-[35px] min-w-[35px]">
-                          <span className="text-gray-400 text-xs">-</span>
+                          {/* Empty */}
                         </td>
                       );
                     }
@@ -748,21 +748,22 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
 
                     return (
                       <td key={marker} className="border-r border-gray-300 px-0.5 py-0.5 text-center w-[35px] max-w-[35px] min-w-[35px]">
-                        <div
-                          className={`text-xs font-bold px-0.5 py-0.5 rounded ${diff === 0
-                            ? rarityClass || ''
-                            : 'bg-white'
-                            }`}
-                          title={`${marker}: ${matchValue}`}
-                        >
-                          {!isNaN(diff) && diff > 0 ? (
-                            <span className={diff === 1 ? 'text-orange-600' : diff === 2 ? 'text-red-600' : 'text-red-800'}>
-                              {Number(matchValue) > Number(queryValue) ? `+${diff}` : `-${diff}`}
-                            </span>
-                          ) : (
-                            null
-                          )}
-                        </div>
+                        {/* Only render content if there is a difference or a rarity class (color) */}
+                        {(diff !== 0 || rarityClass) ? (
+                          <div
+                            className={`text-xs font-bold px-0.5 py-0.5 rounded ${diff === 0
+                              ? rarityClass || ''
+                              : 'bg-white'
+                              }`}
+                            title={`${marker}: ${matchValue}`}
+                          >
+                            {!isNaN(diff) && diff > 0 ? (
+                              <span className={diff === 1 ? 'text-orange-600' : diff === 2 ? 'text-red-600' : 'text-red-800'}>
+                                {Number(matchValue) > Number(queryValue) ? `+${diff}` : `-${diff}`}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </td>
                     );
                   })}
