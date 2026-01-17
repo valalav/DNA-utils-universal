@@ -574,7 +574,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                     return (
                       <td key={marker} className="border-r border-gray-300 px-0.5 py-1 text-center w-[35px] max-w-[35px] min-w-[35px]">
                         <div className={`text-xs font-bold px-0.5 py-0.5 rounded ${rarityClass || 'bg-white'}`} title={`${marker}: ${queryValue}`}>
-                          null
+                          {queryValue}
                         </div>
                       </td>
                     );
@@ -589,7 +589,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                     }`}
                 >
                   {/* Kit Number */}
-                  <td className="sticky left-0 bg-inherit border-r border-gray-300 px-2 py-1 text-center z-10 w-[100px] max-w-[100px]">
+                  <td className="sticky left-0 bg-inherit border-r border-gray-300 px-2 py-0.5 text-center z-10 w-[100px] max-w-[100px]">
                     <div className="flex items-center justify-center gap-2">
                       <button
                         onClick={() => match.profile && copyHaplotype(match.profile)}
@@ -639,7 +639,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                   </td>
 
                   {/* Hide Button */}
-                  <td className="border-r border-gray-300 px-1 py-1 text-center w-[50px] max-w-[50px]">
+                  <td className="border-r border-gray-300 px-1 py-0.5 text-center w-[50px] max-w-[50px]">
                     <button
                       onClick={() => match.profile?.kitNumber && toggleHideKitNumber(match.profile.kitNumber)}
                       className="text-red-600 hover:text-red-800 cursor-pointer font-bold text-lg leading-none"
@@ -650,14 +650,14 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                   </td>
 
                   {/* Name */}
-                  <td className="border-r border-gray-300 px-2 py-1 text-center w-[150px] max-w-[150px]">
+                  <td className="border-r border-gray-300 px-2 py-0.5 text-center w-[150px] max-w-[150px]">
                     <span className="text-sm">
                       {match.profile?.name || ''}
                     </span>
                   </td>
 
                   {/* Country */}
-                  <td className="border-r border-gray-300 px-2 py-1 text-center w-[120px] max-w-[120px]">
+                  <td className="border-r border-gray-300 px-2 py-0.5 text-center w-[120px] max-w-[120px]">
                     <span
                       className="text-sm block truncate max-w-[110px]"
                       title={match.profile?.country || ''}
@@ -667,7 +667,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                   </td>
 
                   {/* Haplogroup */}
-                  <td className="border-r border-gray-300 px-2 py-1 text-center w-[180px] max-w-[180px]">
+                  <td className="border-r border-gray-300 px-2 py-0.5 text-center w-[180px] max-w-[180px]">
                     {match.profile?.haplogroup ? (
                       <div className="flex items-center justify-center gap-2">
                         <button
@@ -693,7 +693,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                   </td>
 
                   {/* Genetic Distance */}
-                  <td className="border-r border-gray-300 px-2 py-1 text-center w-[60px] max-w-[60px]">
+                  <td className="border-r border-gray-300 px-2 py-0.5 text-center w-[60px] max-w-[60px]">
                     <span
                       className={`px-2 py-0.5 rounded text-xs font-bold text-white ${match.distance === 0
                         ? 'bg-green-500'
@@ -709,14 +709,14 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                   </td>
 
                   {/* STR Count */}
-                  <td className="border-r border-gray-300 px-2 py-1 text-center w-[60px] max-w-[60px]">
+                  <td className="border-r border-gray-300 px-2 py-0.5 text-center w-[60px] max-w-[60px]">
                     <span className="px-2 py-0.5 rounded text-xs font-bold text-white bg-blue-500">
                       {match.comparedMarkers}
                     </span>
                   </td>
 
                   {/* Match Percentage */}
-                  <td className="border-r border-gray-300 px-2 py-1 text-center w-[60px] max-w-[60px]">
+                  <td className="border-r border-gray-300 px-2 py-0.5 text-center w-[60px] max-w-[60px]">
                     <span className="text-sm font-bold text-green-600">
                       {typeof match.percentIdentical === 'number'
                         ? `${match.percentIdentical.toFixed(1)}`
@@ -731,7 +731,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
 
                     if (!matchValue || !queryValue) {
                       return (
-                        <td key={marker} className="border-r border-gray-300 px-0.5 py-1 text-center w-[35px] max-w-[35px] min-w-[35px]">
+                        <td key={marker} className="border-r border-gray-300 px-0.5 py-0.5 text-center w-[35px] max-w-[35px] min-w-[35px]">
                           <span className="text-gray-400 text-xs">-</span>
                         </td>
                       );
@@ -742,7 +742,7 @@ const AdvancedMatchesTable: React.FC<AdvancedMatchesTableProps> = ({ matches, qu
                     const rarityClass = getRarityClass(marker, queryValue);
 
                     return (
-                      <td key={marker} className="border-r border-gray-300 px-0.5 py-1 text-center w-[35px] max-w-[35px] min-w-[35px]">
+                      <td key={marker} className="border-r border-gray-300 px-0.5 py-0.5 text-center w-[35px] max-w-[35px] min-w-[35px]">
                         <div
                           className={`text-xs font-bold px-0.5 py-0.5 rounded ${diff === 0
                             ? rarityClass || 'bg-white'
