@@ -53,7 +53,7 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
                      firstLine.includes('\t') ? '\t' : ',';
 
     // Parse header
-    const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^"|"$/g, ''));
+    const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^"|"$/g, '').trim());
 
     // Find column indices
     const kitNumberIdx = headers.findIndex(h =>
@@ -81,7 +81,7 @@ const ImportProfilesModal: React.FC<ImportProfilesModalProps> = ({ isOpen, onClo
       const line = lines[i].trim();
       if (!line) continue;
 
-      const values = line.split(delimiter).map(v => v.trim().replace(/^"|"$/g, ''));
+      const values = line.split(delimiter).map(v => v.trim().replace(/^"|"$/g, '').trim());
 
       const kitNumber = kitNumberIdx !== -1 ? values[kitNumberIdx] : `IMPORTED_${i}`;
       if (!kitNumber) continue;
