@@ -22,6 +22,17 @@ interface SampleManagerProps {
   initialKitNumber?: string;
 }
 
+// FTDNA merge preview state
+interface FTDNAMergePreview {
+  kitNumber: string;
+  newMarkers: Record<string, string>;
+  newMarkersCount: number;
+  existingProfile: Sample | null;
+  existingMarkersCount: number;
+  action: 'create' | 'update_markers' | 'skip';
+  message: string;
+}
+
 const COMMON_STR_MARKERS = [
   'DYS393', 'DYS390', 'DYS19', 'DYS391', 'DYS385', 'DYS426', 'DYS388', 'DYS439',
   'DYS389i', 'DYS392', 'DYS389ii', 'DYS458', 'DYS459', 'DYS455', 'DYS454', 'DYS447',
@@ -64,7 +75,7 @@ const findColumnValue = (row: Record<string, any>, patterns: string[], excludePa
 };
 
 const SampleManager: React.FC<SampleManagerProps> = ({ apiKey, backendUrl = '', initialKitNumber }) => {
-  const [mode, setMode] = useState<'add' | 'edit' | 'bulk'>(initialKitNumber ? 'edit' : 'add');
+  const [mode, setMode] = useState<'add' | 'edit' | 'bulk' | 'ftdna'>(initialKitNumber ? 'edit' : 'add');
   const [sample, setSample] = useState<Sample>({
     kitNumber: '',
     name: '',
@@ -93,6 +104,10 @@ const SampleManager: React.FC<SampleManagerProps> = ({ apiKey, backendUrl = '', 
 
   // Replace existing samples flag
   const [replaceExisting, setReplaceExisting] = useState(true);
+
+  // FTDNA import state
+  const [ftdnaPreview, setFtdnaPreview] = useState<FTDNAMergePreview | null>(null);
+  const [ftdnaLoading, setFtdnaLoading] = useState(false);
 
   // Fetch sample for editing
   const fetchSample = useCallback(async (kitNumber: string) => {
@@ -389,6 +404,165 @@ const SampleManager: React.FC<SampleManagerProps> = ({ apiKey, backendUrl = '', 
     reader.readAsText(file);
   }, []);
 
+  // Handle FTDNA CSV file upload with smart merge
+  const handleFTDNAUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setFtdnaLoading(true);
+    setFtdnaPreview(null);
+    setMessage(null);
+
+    try {
+      // Extract Kit Number from filename: IN145116_YDNA_DYS_Results_20260116.csv
+      const kitNumberMatch = file.name.match(/^([A-Z0-9]+)_YDNA_DYS_Results_/i);
+      const kitNumber = kitNumberMatch ? kitNumberMatch[1] : null;
+
+      if (!kitNumber) {
+        throw new Error('Не удалось извлечь Kit Number из имени файла. Ожидается формат: KITNUM_YDNA_DYS_Results_DATE.csv');
+      }
+
+      // Read and parse CSV
+      const csvText = await file.text();
+      const parsed = Papa.parse(csvText.trim(), {
+        header: true,
+        skipEmptyLines: true,
+        transformHeader: (header) => header.trim()
+      });
+
+      if (parsed.data.length === 0) {
+        throw new Error('CSV файл пуст');
+      }
+
+      // Parse markers from FTDNA format (case-insensitive matching)
+      const row = parsed.data[0] as Record<string, any>;
+      const newMarkers: Record<string, string> = {};
+
+      Object.keys(row).forEach(key => {
+        const normalizedKey = key.toUpperCase();
+        // Find matching marker in our list
+        const matchedMarker = COMMON_STR_MARKERS.find(m => m.toUpperCase() === normalizedKey);
+        if (matchedMarker) {
+          const value = row[key]?.toString().trim().replace(/^"|"$/g, '').trim();
+          if (value && value !== '' && value !== '0' && value !== '-' && value !== '?') {
+            newMarkers[matchedMarker] = value;
+          }
+        }
+      });
+
+      if (Object.keys(newMarkers).length === 0) {
+        throw new Error('Не найдено валидных STR маркеров в файле');
+      }
+
+      // Check if profile exists in database
+      let existingProfile: Sample | null = null;
+      try {
+        const response = await fetch(`${backendUrl}/api/samples/${kitNumber}`);
+        if (response.ok) {
+          const data = await response.json();
+          existingProfile = {
+            kitNumber: data.sample.kitNumber,
+            name: data.sample.name || '',
+            country: data.sample.country || '',
+            haplogroup: data.sample.haplogroup || '',
+            markers: data.sample.markers || {}
+          };
+        }
+      } catch {
+        // Profile doesn't exist, that's fine
+      }
+
+      const existingMarkersCount = existingProfile ? Object.keys(existingProfile.markers).length : 0;
+      const newMarkersCount = Object.keys(newMarkers).length;
+
+      // Determine action and message
+      let action: 'create' | 'update_markers' | 'skip';
+      let message: string;
+
+      if (!existingProfile) {
+        action = 'create';
+        message = `🆕 Профиль ${kitNumber} будет создан с ${newMarkersCount} маркерами`;
+      } else if (newMarkersCount > existingMarkersCount) {
+        action = 'update_markers';
+        message = `📈 Профиль ${kitNumber} существует (${existingMarkersCount} маркеров). Будут обновлены маркеры (${newMarkersCount} маркеров), остальные поля сохранятся.`;
+      } else {
+        action = 'skip';
+        message = `⚠️ Профиль ${kitNumber} уже существует с ${existingMarkersCount} маркерами. Новый файл содержит только ${newMarkersCount} маркеров. Обновление не требуется.`;
+      }
+
+      setFtdnaPreview({
+        kitNumber,
+        newMarkers,
+        newMarkersCount,
+        existingProfile,
+        existingMarkersCount,
+        action,
+        message
+      });
+
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Ошибка обработки файла' });
+    } finally {
+      setFtdnaLoading(false);
+      // Clear input for re-upload
+      event.target.value = '';
+    }
+  }, [backendUrl]);
+
+  // Execute FTDNA merge (forceUpdate allows override when action is 'skip')
+  const executeFTDNAMerge = useCallback(async (forceUpdate = false) => {
+    if (!ftdnaPreview) return;
+    if (ftdnaPreview.action === 'skip' && !forceUpdate) return;
+
+    setLoading(true);
+    setMessage(null);
+
+    try {
+      const { kitNumber, newMarkers, existingProfile } = ftdnaPreview;
+      // For force update on 'skip', treat as update_markers
+      const action = ftdnaPreview.action === 'skip' ? 'update_markers' : ftdnaPreview.action;
+
+      // Prepare sample data
+      const sampleData: Sample = {
+        kitNumber,
+        // Preserve existing metadata or use empty values
+        name: existingProfile?.name || '',
+        country: existingProfile?.country || '',
+        haplogroup: existingProfile?.haplogroup || '',
+        // Use new markers
+        markers: newMarkers
+      };
+
+      const method = action === 'create' ? 'POST' : 'PUT';
+      const url = action === 'create'
+        ? `${backendUrl}/api/samples`
+        : `${backendUrl}/api/samples/${kitNumber}`;
+
+      const response = await fetch(url, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': apiKey
+        },
+        body: JSON.stringify(sampleData)
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || error.error || 'Ошибка сохранения');
+      }
+
+      const actionText = action === 'create' ? 'создан' : 'обновлён';
+      setMessage({ type: 'success', text: `✅ Профиль ${kitNumber} успешно ${actionText} (${Object.keys(newMarkers).length} маркеров)` });
+      setFtdnaPreview(null);
+
+    } catch (error) {
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Ошибка сохранения' });
+    } finally {
+      setLoading(false);
+    }
+  }, [ftdnaPreview, apiKey, backendUrl]);
+
   // Convert Google Sheets URL to CSV export URL
   const getGoogleSheetsCsvUrl = useCallback((url: string, sheetName?: string): string | null => {
     try {
@@ -590,6 +764,13 @@ const SampleManager: React.FC<SampleManagerProps> = ({ apiKey, backendUrl = '', 
                 onClick={() => setMode('bulk')}
               >
                 Bulk Import
+              </Button>
+              <Button
+                variant={mode === 'ftdna' ? 'default' : 'outline'}
+                onClick={() => { setMode('ftdna'); setFtdnaPreview(null); }}
+                className={mode === 'ftdna' ? 'bg-green-600 hover:bg-green-700' : 'border-green-600 text-green-600 hover:bg-green-50'}
+              >
+                FTDNA Import
               </Button>
             </div>
             <Button
@@ -830,6 +1011,112 @@ const SampleManager: React.FC<SampleManagerProps> = ({ apiKey, backendUrl = '', 
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {mode === 'ftdna' && (
+            <div className="space-y-4">
+              {/* FTDNA Import Instructions */}
+              <div className="p-4 border rounded-lg bg-green-50 space-y-3">
+                <h4 className="font-semibold text-green-800">Импорт FTDNA CSV файла</h4>
+                <p className="text-sm text-green-700">
+                  Загрузите файл экспорта из FTDNA. Kit Number будет извлечён из имени файла.
+                </p>
+                <p className="text-xs text-green-600">
+                  Ожидаемый формат имени: <code className="bg-green-100 px-1 rounded">KITNUM_YDNA_DYS_Results_DATE.csv</code>
+                  <br />Например: <code className="bg-green-100 px-1 rounded">IN145116_YDNA_DYS_Results_20260116.csv</code>
+                </p>
+              </div>
+
+              {/* File Upload */}
+              <div className="space-y-2">
+                <Label>Загрузить FTDNA CSV файл</Label>
+                <div className="flex gap-2 items-center">
+                  <Input
+                    type="file"
+                    accept=".csv"
+                    onChange={handleFTDNAUpload}
+                    disabled={ftdnaLoading || loading}
+                    className="flex-1"
+                  />
+                  {ftdnaLoading && (
+                    <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-green-600"></div>
+                  )}
+                </div>
+              </div>
+
+              {/* Preview / Merge Decision */}
+              {ftdnaPreview && (
+                <div className={`p-4 border rounded-lg space-y-3 ${
+                  ftdnaPreview.action === 'create' ? 'bg-blue-50 border-blue-200' :
+                  ftdnaPreview.action === 'update_markers' ? 'bg-yellow-50 border-yellow-200' :
+                  'bg-gray-50 border-gray-200'
+                }`}>
+                  <h4 className="font-semibold">
+                    {ftdnaPreview.action === 'create' && '🆕 Новый профиль'}
+                    {ftdnaPreview.action === 'update_markers' && '📈 Обновление маркеров'}
+                    {ftdnaPreview.action === 'skip' && '⚠️ Обновление не требуется'}
+                  </h4>
+
+                  <p className="text-sm">{ftdnaPreview.message}</p>
+
+                  {/* Details */}
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div className="p-2 bg-white rounded border">
+                      <strong>Новый файл:</strong>
+                      <div>Kit: {ftdnaPreview.kitNumber}</div>
+                      <div>Маркеров: {ftdnaPreview.newMarkersCount}</div>
+                    </div>
+                    {ftdnaPreview.existingProfile && (
+                      <div className="p-2 bg-white rounded border">
+                        <strong>В базе:</strong>
+                        <div>Name: {ftdnaPreview.existingProfile.name || '—'}</div>
+                        <div>Haplogroup: {ftdnaPreview.existingProfile.haplogroup || '—'}</div>
+                        <div>Country: {ftdnaPreview.existingProfile.country || '—'}</div>
+                        <div>Маркеров: {ftdnaPreview.existingMarkersCount}</div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Action buttons */}
+                  <div className="flex gap-2">
+                    {ftdnaPreview.action !== 'skip' && (
+                      <Button
+                        onClick={() => executeFTDNAMerge(false)}
+                        disabled={loading}
+                        className={ftdnaPreview.action === 'create' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-yellow-600 hover:bg-yellow-700'}
+                      >
+                        {loading ? 'Сохранение...' : ftdnaPreview.action === 'create' ? 'Создать профиль' : 'Обновить маркеры'}
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      onClick={() => setFtdnaPreview(null)}
+                    >
+                      Отмена
+                    </Button>
+                    {ftdnaPreview.action === 'skip' && (
+                      <Button
+                        onClick={() => executeFTDNAMerge(true)}
+                        variant="outline"
+                        className="text-orange-600 border-orange-600 hover:bg-orange-50"
+                      >
+                        Всё равно обновить
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Tip */}
+              <div className="text-xs text-gray-500 bg-gray-50 p-2 rounded">
+                💡 <strong>Умный импорт:</strong>
+                <ul className="mt-1 ml-4 list-disc">
+                  <li>Если профиль существует, Name/Haplogroup/Country сохраняются из базы</li>
+                  <li>Маркеры обновляются только если в новом файле их больше</li>
+                  <li>Можно принудительно обновить даже если маркеров меньше</li>
+                </ul>
+              </div>
             </div>
           )}
         </CardContent>
