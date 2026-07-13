@@ -1,0 +1,49 @@
+/home/valalav/.local/lib/python3.12/site-packages/pandas/core/arrays/masked.py:61: UserWarning: Pandas requires version '1.3.6' or newer of 'bottleneck' (version '1.3.5' currently installed).
+  from pandas.core import (
+2026-02-09 15:53:28,954 [deepy.trainer] Loading curated data from curated_training_data.parquet ...
+2026-02-09 15:53:29,048 [deepy.trainer] Loaded 316852 profiles, 186 columns
+2026-02-09 15:53:29,048 [deepy.trainer] Feature columns: 183, Meta columns: ['haplogroup', 'profile_id', 'major_clade']
+2026-02-09 15:53:30,264 [deepy.trainer] === BACKBONE MODEL === (21 classes: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'V'])
+2026-02-09 16:36:46,699 [deepy.trainer] Backbone accuracy: 0.9977
+2026-02-09 16:36:46,880 [deepy.trainer] 
+              precision    recall  f1-score   support
+
+           A       0.99      0.94      0.96        72
+           B       0.97      0.93      0.95        61
+           C       0.97      0.92      0.94       154
+           D       1.00      0.73      0.85        15
+           E       1.00      1.00      1.00      3162
+           F       0.73      0.70      0.71        23
+           G       0.99      0.99      0.99      1652
+           H       0.96      0.89      0.92        72
+           I       1.00      1.00      1.00      8128
+           J       1.00      1.00      1.00      4975
+           K       0.00      0.00      0.00         5
+           L       1.00      1.00      1.00       202
+           M       1.00      1.00      1.00        16
+           N       1.00      1.00      1.00      1043
+           O       0.98      0.95      0.97       130
+           P       1.00      0.94      0.97        31
+           Q       0.99      0.99      0.99       441
+           R       1.00      1.00      1.00     26851
+           S       0.00      0.00      0.00         1
+           T       0.98      0.99      0.99       476
+           V       1.00      1.00      1.00        18
+
+    accuracy                           1.00     47528
+   macro avg       0.88      0.86      0.87     47528
+weighted avg       1.00      1.00      1.00     47528
+
+2026-02-09 16:36:46,896 [deepy.trainer]   [A] Training expert: 6 subclades, 285 train, 49 test
+2026-02-09 16:40:45,556 [deepy.trainer]   [A] Expert accuracy: 0.9184 (6 subclades)
+2026-02-09 16:40:45,570 [deepy.trainer]   [B] Only 1 classes with >=10 samples, skipping
+Traceback (most recent call last):
+  File "/home/valalav/_dna/ystr-matcher/DNA-utils-universal/ystr_predictor/deepy/trainer_v2.py", line 344, in <module>
+    main()
+  File "/home/valalav/_dna/ystr-matcher/DNA-utils-universal/ystr_predictor/deepy/trainer_v2.py", line 335, in main
+    metadata = run_training(args.input, args.output, args.verify_kit)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/valalav/_dna/ystr-matcher/DNA-utils-universal/ystr_predictor/deepy/trainer_v2.py", line 224, in run_training
+    model, le, report = train_subclade_expert(
+    ^^^^^^^^^^^^^^^^^
+ValueError: not enough values to unpack (expected 3, got 2)

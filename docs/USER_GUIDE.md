@@ -1,166 +1,96 @@
-# Руководство пользователя DNA-utils-universal v2.0
+# DNA-utils-universal User Guide
 
-Полное руководство по использованию системы анализа Y-STR маркеров и гаплогрупп.
+Verified: 2026-04-08 (Europe/Moscow)
 
-## 🚀 Первые шаги
+This guide explains the current user-facing pieces of the nested `DNA-utils-universal/` stack inside the larger `ystr-matcher` workspace.
 
-### Доступ к системе
-Система состоит из нескольких компонентов, доступных через браузер:
+## What This Subtree Is
 
-1. **STR Matcher (Основное приложение)**: `http://localhost:3000`
-   - Единый интерфейс для поиска (Client-side и Backend).
-2. **Haplogroup Viewer**: `http://localhost:5173`
-   - Визуализация филогенетического дерева гаплогрупп.
+`DNA-utils-universal/` is not the whole repository. It is a nested full-stack subtree that contains:
 
----
+- backend API
+- PostgreSQL + Redis Docker stack
+- CUDA predictor container
+- a nested frontend on port `3000`
+- subtree-specific docs and PM2 files
 
-## 🔍 Режимы Поиска
+The root workspace also has its own frontend/haplo flow outside this subtree.
 
-Система поддерживает два режима поиска, доступных из главного меню.
+## Current Local Endpoints
 
-### 1. Backend Search (Новый, Рекомендуемый)
-**Адрес (Local)**: `http://localhost:3000/backend-search`
-**Адрес (Production)**: `https://pystr.valalav.ru/backend-search`
+| Component | Local address | Notes |
+|---|---|---|
+| Nested frontend | `http://localhost:3000` | Docker stack frontend |
+| Backend API | `http://localhost:9004` | Source of truth from Docker/backend server |
+| Haplo service used elsewhere in workspace | `http://localhost:9003` | Separate root-level service |
+| PostgreSQL | `localhost:5432` | Internal data store |
+| Redis | `localhost:6379` | Cache/queue support |
+| CUDA predictor | `http://localhost:8081` | Host port mapped to container predictor |
 
-Этот режим использует мощный серверный движок PostgreSQL.
-*   **База данных**: 162,000+ профилей уже загружены.
-*   **Скорость**: Мгновенный поиск (< 200 мс).
-*   **Возможности**:
-    *   Поиск по **Номеру Кита** (если он уже есть в базе).
-    *   Поиск по **Маркерам** (ручной ввод DYS значений).
-    *   **Гаплогруппный фильтр**: С поддержкой субкладов (например, `R-M269` найдет и `R-L23`).
+## Start the Nested Stack
 
-...
+```bash
+cd DNA-utils-universal
+sudo docker compose up -d
+```
 
-**Q: Какой порт использовать?**
-A:
-*   `3000`: Frontend (Основное приложение).
-*   `9003`: Legacy Haplo Service (API гаплогрупп).
-*   `9005`: Backend API (Production & Dev).
+Useful checks:
 
----
+```bash
+curl http://localhost:9004/health
+curl http://localhost:9003/api/health
+```
 
-## 🗑 Управление Профилями (Backend Search)
+## Main User Workflows
 
-В разделе **Sample Manager** вы можете управлять своей базой данных:
+### 1. Search and compare STR profiles
 
-1.  **Редактирование**:
-    *   Введите номер кита в поле "Load Sample by Kit Number".
-    *   Нажмите **Load**.
-    *   Измените данные (имя, страну, маркеры).
-    *   Нажмите **Update Sample**.
+Depending on which frontend you open, the workspace can expose search functionality through either:
 
-2.  **Удаление**:
-    *   Загрузите профиль (как при редактировании).
-    *   Нажмите красную кнопку **Delete**.
-    *   Подтвердите действие во всплывающем окне.
-    *   *Внимание: Удаление необратимо!*
-    *   **Импорт**: Можно временно импортировать свои профили (кнопка "Импорт профилей") для сравнения с глобальной базой.
+- the **root frontend** in `str-matcher/` on `3001`, or
+- the **nested frontend** in this subtree on `3000`
 
-### 2. Client-Side Search (Классический)
-**Адрес**: `http://localhost:3000` (Главная страница)
+The actively verified backend profile routes are under:
 
-Этот режим работает **локально в вашем браузере**. Идеален для приватности и работы с собственными файлами.
-*   **База данных**: Пустая при старте. Вы загружаете свои CSV/Excel файлы.
-*   **Приватность**: Данные не покидают ваш компьютер (обрабатываются в браузере).
-*   **Скорость**: Оптимизирована для файлов до 300,000 профилей.
+- `POST /api/profiles/find-matches`
+- `GET /api/profiles/:kitNumber`
+- `GET /api/profiles/stats/database`
 
----
+Older docs mentioning `/api/search`, `/api/samples/:kitNumber`, or `/api/database/statistics` are stale for the current backend route layout.
 
-## 📊 Загрузка данных (Client-Side Mode)
+### 2. Haplogroup lookups
 
-### Источники данных
-В классическом режиме вы сами управляете базой данных.
+The haplo service exposes endpoints under `/api`, including:
 
-#### 1. Data Repositories (Репозитории)
-Встроенная поддержка популярных открытых баз:
-*   **AADNA.ru**: ~50,000 профилей (Y-DNA).
-*   **R1a / R1b / J1 / J2 Databases**: Специализированные выборки.
+- `/api/health`
+- `/api/haplogroup-path/:haplogroup`
+- `/api/check-subclade`
+- `/api/batch-check-subclades`
+- `/api/autocomplete`
 
-**Как загрузить**:
-1. Нажмите на карточку базы в разделе "Data Repositories".
-2. Нажмите "Загрузить". База сохранится в локальном хранилище браузера.
+### 3. Haplogroup prediction
 
-#### 2. Загрузка Файлов (Excel/CSV)
-Поддерживаются форматы `.csv`, `.xlsx`, `.xls`.
-**Требуемые колонки**: `Kit Number`, `Haplogroup`, и маркеры (`DYS393`, `DYS390` и т.д.).
+Prediction-related documentation in this repository is in transition. `CHANGELOG.md` currently describes DeepY V4 / CatBoost-related work and notes that `/api/predict/v3` is wired to V4 models in the current repo notes.
 
-**Процесс**:
-1. Перетащите файл в зону загрузки.
-2. Система покажет прогресс обработки (потоковая загрузка).
-3. Дубликаты (по номеру кита) будут автоматически объединены.
+Because predictor docs are mid-transition, treat the current runtime and repo changelog as stronger than older V3-only prose.
 
----
+## Data and Admin Actions
 
-## 🔧 Интерфейс Результатов
+Some profile-management actions exist in the UI and backend, but operational write access and security behavior are currently part of tracked follow-up work. User docs should not promise unrestricted admin mutation paths without confirming the current auth model.
 
-Таблица результатов одинакова для обоих режимов поиска.
+## Known Drift
 
-### Основные элементы
-*   **Distance (GD)**: Генетическая дистанция.
-    *   `0`: Точное совпадение.
-    *   `1-4`: Близкое родство.
-    *   `5+`: Дальнее родство.
-*   **Shared**: Количество маркеров, по которым шло сравнение (чем больше, тем точнее, минимум 12).
-*   **Haplogroup**: Кликните, чтобы увидеть путь в дереве FTDNA/YFull.
+Keep these caveats in mind while using the subtree docs:
 
-### Визуализация Маркеров
-Система подсвечивает различия и редкость аллелей:
-*   **Цвет текста**:
-    *   <span style="color:blue">**Синий (+/-)**</span>: Значение отличается от вашего.
-*   **Фон ячейки (Редкость)**:
-    *   🟨 **Бежевый**: Необычное значение (<20%).
-    *   🟠 **Оранжевый**: Редкое (<12%).
-    *   🔴 **Красный**: Уникальное/Крайне редкое (<4%).
+- backend docs may still mention `9005`, but the nested Docker/backend flow is verified at `9004`
+- CUDA docs may still mention `8080`, while current host mapping is `8081`
+- some older docs mix root and nested architecture as if they were one deployment surface
+- some healthcheck examples in older nested docs target `/api/health` from the frontend container in ways that should be treated cautiously until verified against the actual service path
 
-### 🏷️ Панели и Бейджи (New)
-Рядом с ID каждого профиля (и вашего Query, и совпадений) отображается **Бейдж Панели**:
-*   `[Y37]`: Профиль имеет 30-59 маркеров.
-*   `[Y67]`: Профиль имеет 60-99 маркеров.
-*   `[Y111]`: Профиль имеет 100+ маркеров.
-*   *Особенность*: Расчет ведется по стандарту FTDNA, где палиндромы (например, DYS464 a-b-c-d) считаются за 4 маркера, а не за 1.
+## Recommended Verification Order
 
-### ✏️ Быстрое редактирование
-Вы можете редактировать профили прямо из таблицы результатов:
-*   **Совпадения**: Нажмите иконку ✏️ (карандаш) рядом с ID совпадения.
-*   **Query Profile**: Теперь можно редактировать и **верхнюю строку** (Ваш профиль). Нажмите иконку ✏️ рядом с ID вашего запроса.
-    *   *Это полезно для быстрого исправления опечаток в имени или стране без перезагрузки всего поиска.*
-
-
-### Фильтры Результатов
-*   **Haplogroup Filter**: Введите гаплогруппу (например, `I-M253`). Галочка `Include subclades` включит все дочерние ветви.
-*   **Marker Filter**: Кликните чекбокс над колонкой маркера (например, `DYS393`), чтобы оставить только совпадения с *вашим* значением (например, только тех, у кого DYS393=13).
-
----
-
-## 🌍 Haplogroup Viewer
-
-Доступен по адресу `http://localhost:5173`.
-Позволяет исследовать филогенетическое дерево Y-хромосомы.
-
-*   **Поиск**: Введите имя гаплогруппы (напр. `R-Z280`) или SNP (напр. `Z280`).
-*   **Информация**:
-    *   Путь в дереве (FTDNA / YFull).
-    *   Возраст (TMRCA).
-    *   Географическое распределение (частоты по странам).
-*   **Интерактивность**: Кликайте по узлам дерева для навигации.
-
----
-
-## ❓ Часто задаваемые вопросы
-
-**Q: В чем разница между Backend Search и обычной страницей?**
-A: **Backend Search** ищет по огромной серверной базе (162k+). **Обычная страница** ищет только по файлам, которые вы загрузили в браузер прямо сейчас.
-
-**Q: Где хранятся мои данные при обычном поиске?**
-A: Только в `IndexedDB` вашего браузера. При очистке кэша они пропадут.
-
-**Q: Как обновить серверную базу (Backend)?**
-A: Это делается администратором через скрипты импорта (`npm run import:csv` на сервере). Пользователи могут использовать кнопку "Импорт" в Backend Search для *временного* добавления своих профилей в текущую сессию.
-
-**Q: Какой порт использовать?**
-A:
-*   `3000`: Frontend (Основное приложение).
-*   `5173`: Haplogroup Viewer (Local Dev).
-*   `9003`: Legacy Haplo Service (API гаплогрупп).
-*   `9005`: Backend API (Production & Dev).
+1. Start Docker stack
+2. Confirm backend health on `9004`
+3. Confirm haplo health on `9003/api/health`
+4. Open the intended frontend (`3000` nested or `3001` root)
+5. Only then troubleshoot route-level behavior

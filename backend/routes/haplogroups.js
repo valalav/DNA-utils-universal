@@ -9,8 +9,9 @@ const router = express.Router();
 // Validation schemas
 const predictHaplogroupSchema = Joi.object({
   markers: Joi.object().required().min(1),
-  method: Joi.string().valid('yfull', 'ftdna', 'combined').default('combined'),
-  confidence: Joi.number().min(0).max(1).default(0.7)
+  method: Joi.string().valid('yfull', 'ftdna', 'combined', 'python', 'python_v3').default('yfull'),
+  confidence: Joi.number().min(0).max(1).default(0.7),
+  beamWidth: Joi.number().integer().min(1).max(50).default(3)
 });
 
 const searchHaplogroupSchema = Joi.object({
@@ -65,11 +66,12 @@ router.get('/',
 router.post('/predict',
   validateRequest(predictHaplogroupSchema),
   asyncHandler(async (req, res) => {
-    const { markers, method, confidence } = req.body;
+    const { markers, method, confidence, beamWidth } = req.body;
 
     const prediction = await haplogroupService.predictHaplogroup(markers, {
       method,
-      minConfidence: confidence
+      minConfidence: confidence,
+      beamWidth
     });
 
     res.json({

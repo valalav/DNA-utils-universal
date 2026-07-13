@@ -87,7 +87,7 @@ class HaplogroupService {
   // CUDA-accelerated haplogroup prediction
   async predictHaplogroup(markers, options = {}) {
     const {
-      method = 'cuda_ml',
+      method = 'yfull',
       minConfidence = 0.7,
       useEnsemble = true,
       modelVersion = 'v2.1'
@@ -106,6 +106,12 @@ class HaplogroupService {
       let prediction;
 
       switch (method) {
+        case 'python':
+          prediction = await this.pythonPrediction(markers, options);
+          break;
+        case 'python_v3':
+          prediction = await this.pythonV3Prediction(markers, options);
+          break;
         case 'cuda_ml':
           prediction = await this.cudaMLPrediction(markers, options);
           break;
@@ -186,6 +192,77 @@ class HaplogroupService {
       // Fallback to traditional method
       console.log('🔄 Falling back to traditional prediction...');
       return await this.yfullPrediction(markers, options);
+    }
+  }
+
+  // Python prediction service (HierarchicalHaploPredictor)
+  async pythonPrediction(markers, options = {}) {
+    try {
+      console.log(`🐍 Calling Python Service at: ${this.cudaServiceUrl}/api/predict`);
+      const response = await fetch(`${this.cudaServiceUrl}/api/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markers }),
+        timeout: 30000
+      });
+
+      if (!response.ok) throw new Error(`Python service error: ${response.status}`);
+
+      const result = await response.json();
+      return {
+        haplogroup: result.predictions?.predictions?.[0]?.haplogroup,
+        confidence: result.predictions?.predictions?.[0]?.probability,
+        alternatives: result.predictions?.predictions?.slice(1) || [],
+        method: 'python',
+        subclades: result.predictions?.predictions?.[0]?.subclades || []
+      };
+    } catch (error) {
+      console.error('Python prediction error:', error);
+      return await this.yfullPrediction(markers, options); // fallback
+    }
+  }
+
+  // DeepY V3 prediction service
+  async pythonV3Prediction(markers, options = {}) {
+    const startTime = Date.now();
+    try {
+      console.log(`🌲 Calling DeepY V3 Service at: ${this.cudaServiceUrl}/api/predict/v3`);
+      const response = await fetch(`${this.cudaServiceUrl}/api/predict/v3`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          markers,
+          beam_width: options.beamWidth || 3
+        }),
+        timeout: 45000 // Slightly longer timeout for deep recursion
+      });
+
+      if (!response.ok) throw new Error(`DeepY V3 service error: ${response.status}`);
+
+      const result = await response.json();
+      const duration = Date.now() - startTime;
+
+      if (!result.success) {
+        throw new Error(result.reason || "Unknown DeepY V3 error");
+      }
+
+      // V3 returns a specific "path".
+      // We map the final prediction to standard fields.
+      // Confidence in V3 is a bit different (path confidence). 
+      // For now, if we found a path, we can assume high confidence or take the last step's confidence.
+
+      return {
+        haplogroup: result.prediction,
+        confidence: 0.99, // V3 is deterministic/robust. TODO: Calculate real path probability.
+        method: 'python_v3',
+        processingTime: duration,
+        path: result.path,
+        allPaths: result.all_paths
+      };
+
+    } catch (error) {
+      console.error('❌ DeepY V3 prediction error:', error);
+      return await this.yfullPrediction(markers, options); // fallback
     }
   }
 

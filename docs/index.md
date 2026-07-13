@@ -1,54 +1,55 @@
-# 🧬 DNA-utils-universal Documentation
+# YSTR Matcher Documentation Index
 
-Welcome to the documentation hub for **DNA-utils-universal v2.0**, a hybrid Genetic Matching System.
+Timestamp: 2026-04-08 (Europe/Moscow)
 
-## 📚 General Guides
-*   **[User Guide](USER_GUIDE.md)**  
-    The complete manual for using the Client-Side Search, Backend Search, and Haplogroup Viewer.
-*   **[Setup Guide](guides/setup.md)**  
-    Installation, configuration, and running the standard 3-service stack.
-*   **[Contributing](CONTRIBUTING.md)**  
-    Reference for developers: workflow, testing standards, and architecture overview.
+This folder belongs to the nested `DNA-utils-universal/` stack inside the larger `ystr-matcher` workspace. Use these docs together with the root `AGENTS.md`, because the root repo also contains separate top-level `str-matcher/` and `ftdna_haplo/` applications.
 
-## 🏗️ Architecture & Internals
-*   **[System Architecture](ARCHITECTURE_DETAILED.md)**  
-    High-level design of the Hybrid v2.0 system (Frontend + Backend + Legacy Haplo).
-*   **[Key Files Map](KEY_FILES_GUIDE.md)**  
-    Navigator for critical files and components in the codebase.
-*   **[Algorithms & Logic](ALGORITHMS_GUIDE.md)**  
-*   **[Marker Color Coding Guide](COLOR-CODING-GUIDE.md)**  
-    How the rarity-based color coding of markers works — a key visual feature.
-    Core implementation details of Genetic Distance, GIST indexing, and Palindrome markers.
-    *   *Deep Dive:* [Marker Display Logic](MARKER-DISPLAY-LOGIC.md) (Frontend Visuals)
-    *   *Deep Dive:* [80% Panel Filtering Rule](MARKER-PANEL-FILTERING.md) (Quality Assurance)
+## What this subtree contains
 
-## 📡 API & Backend
-*   **[Sample Management API](SAMPLE-MANAGEMENT-API.md)**  
-    Documentation for the secure Node.js Backend (Port 9005): Auth, Profiles CRUD, and Audit Logs.
-*   **[Haplo Service API](HAPLO-SERVICE-API.md)**  
-    Documentation for the Legacy FTDNA Service (Port 9003): Tree traversal and Autocomplete.
-*   **[Proxy & Ports](API-CONFIGURATION.md)**  
-    Guide to the application's routing, ports, and CORS policies.
+`DNA-utils-universal/` is the nested full-stack environment for:
+- backend API,
+- PostgreSQL and Redis,
+- CUDA predictor,
+- nested frontend(s),
+- and its own deployment/config documentation.
 
-## 🗄️ Data Management
-*   **[Data Management Guide](DATA-IMPORT-GUIDE.md)**  
-    Comprehensive guide to Database Schema, CSV Imports, and Mass Loading scripts.
-*   **[Export API Guide](EXPORT-API-GUIDE.md)**
-    Documentation for the secure JSON Match Export endpoint (`/api/export/matches`).
-## 🚀 Production Configuration
+## Quick links
 
-### Services & Ports (Internal Node)
-For production deployment protocols on the Internal Node (`192.168.10.170`), use **PM2** and **Systemd**.
+| Document | Purpose |
+|----------|---------|
+| [../AGENTS.md](../AGENTS.md) | Root repo boundaries and verified commands |
+| [../CLAUDE.md](../CLAUDE.md) | Root repo operational notes |
+| [./USER_GUIDE.md](./USER_GUIDE.md) | User-facing overview for the nested stack |
+| [./API-REFERENCE-V4.md](./API-REFERENCE-V4.md) | Predictor API reference |
+| [./PRODUCTION.md](./PRODUCTION.md) | Nested deployment notes |
 
-| Service | Port | Manager | Status |
-|---------|------|---------|--------|
-| **str-matcher** | 3000 | PM2 | ✅ Active |
-| **backend** | 9005 | PM2 | ✅ Active |
-| **ftdna-haplo-app** | 9003 | PM2 | ✅ Active |
-| **postgresql** | 5432 | Systemd | ✅ Active |
+## Verified runtime map for this subtree
 
-> **Critical**: Production Backend runs on **Port 9005** and requires `DB_PASSWORD` in `.env`.
-> See [Troubleshooting Guide](TROUBLESHOOTING-PRODUCTION.md) for database, VPN, and Service issues.
+| Service | Verified port/path | Source of truth |
+|---------|--------------------|-----------------|
+| Backend API | `http://localhost:9004/health` in Docker | `docker-compose.yml`, `backend/server.js` |
+| PostgreSQL | `5432` | `docker-compose.yml` |
+| Redis | `6379` | `docker-compose.yml` |
+| CUDA predictor | host `8081` -> container `8000` | `docker-compose.yml`, root `str-matcher/src/middleware.ts` |
+| Nested frontend | `3000` in Docker frontend service | `docker-compose.yml` |
 
-## 🚨 Incident Log
-*   **[2026-01-13: Netbird/Haplogroup Outage](post_mortems/2026-01-13-netbird-haplogroup.md)** - 504 Gateway Timeout & 404 Errors resolved.
+## Known drift to keep in mind
+
+- Some nested PM2-oriented docs/env files still point to backend `9005`, while Docker uses `9004`.
+- Older docs still mention CUDA `8080`, but the current nested compose file exposes host `8081`.
+- Predictor documentation across the repo mixes older V3/XGBoost references with newer V4/CatBoost docs.
+- The root workspace has separate top-level app trees, so do not assume this subtree is the only deployment target.
+
+## Health checks
+
+```bash
+curl http://localhost:9004/health
+curl http://localhost:9003/api/health
+```
+
+## Recommended verification order
+
+1. Start nested infrastructure: `cd DNA-utils-universal && sudo docker compose up -d`
+2. Check backend health: `curl http://localhost:9004/health`
+3. If the root haplo service is part of the workflow, check `curl http://localhost:9003/api/health`
+4. Verify frontend API routing against the root middleware before debugging backend paths

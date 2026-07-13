@@ -19,35 +19,40 @@ app.use(helmet({
 // Compression middleware
 app.use(compression());
 
-// CORS configuration - allow multiple ports for development
-const allowedOrigins = [
-  'https://pystr.valalav.ru',
-  'http://localhost:3000',
-  'http://192.168.10.170:3000',
-  'http://localhost:3001',
-  'http://localhost:3002',
-  'http://192.168.10.220:3000',
-  process.env.CORS_ORIGIN,
-  'http://localhost:3003',
-].filter(Boolean);
+// CORS configuration - Dynamic local network support (Jan 18, 2026)
+console.log('?? CORS Configuration: Dynamic local network detection enabled');
+console.log(`   - CORS_ORIGIN env: ${process.env.CORS_ORIGIN || 'not set (using dynamic)'}`);
 
 const corsOptions = {
-  origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps or curl requests)
+  origin: function (origin, callback) {
+    // 1. Allow requests with no origin (server-to-server, curl, mobile apps)
     if (!origin) return callback(null, true);
-
-    if (allowedOrigins.indexOf(origin) !== -1) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
+    
+    // 2. Allow localhost (development)
+    if (/^https?:\/\/localhost(:\d+)?$/.test(origin)) {
+      return callback(null, true);
     }
+    
+    // 3. Allow any IP from local network (192.168.*.*, 10.*.*.*, 172.16-31.*.*)
+    if (/^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/.test(origin)) {
+      return callback(null, true);
+    }
+    
+    // 4. Allow explicit CORS_ORIGIN (for production with domain)
+    if (process.env.CORS_ORIGIN && origin === process.env.CORS_ORIGIN) {
+      return callback(null, true);
+    }
+    
+    // 5. Log rejected origins for debugging
+    console.warn(`?? CORS rejected origin: ${origin}`);
+    callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
   optionsSuccessStatus: 200,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key']
 };
 app.use(cors(corsOptions));
-
 // Rate limiting
 const limiter = rateLimit({
   windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes

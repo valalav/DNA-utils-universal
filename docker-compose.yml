@@ -58,7 +58,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-secure_password}
       DB_MAX_CONNECTIONS: 20
       REDIS_URL: redis://redis:6379
-      CUDA_PREDICTOR_URL: http://cuda-predictor:8080
+      CUDA_PREDICTOR_URL: http://cuda-predictor:8000
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       MAX_PROFILES_PER_BATCH: 50000
       WORKER_CONCURRENCY: 4
@@ -79,35 +79,32 @@ services:
       timeout: 10s
       retries: 3
 
-  # CUDA ML Predictor Service
+  # CUDA ML Predictor Service (Now powered by DeepY V3)
   cuda-predictor:
     build:
-      context: ./cuda-predictor
-      dockerfile: Dockerfile
+      context: ./ystr_predictor
     container_name: ystr-cuda-predictor
     environment:
-      PORT: 8080
+      PORT: 8000
       REDIS_URL: redis://redis:6379
       MODEL_PATH: /app/models
-      CUDA_VISIBLE_DEVICES: 0
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ystr_matcher
+      DB_USER: postgres
+      DB_PASSWORD: ${DB_PASSWORD:-secure_password}
     ports:
-      - "8080:8080"
+      - "8081:8000"
     depends_on:
       redis:
         condition: service_healthy
     volumes:
-      - ./cuda-predictor/models:/app/models:ro
-      - ./cuda-predictor/logs:/app/logs
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [ gpu ]
+      - ./ystr_predictor/models:/app/models
+      - ./ystr_predictor/logs:/app/logs
+    # CPU-only for now (DeepY V3 uses XGBoost/CPU)
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
+      test: [ "CMD", "curl", "-f", "http://localhost:8000/docs" ]
       interval: 30s
       timeout: 10s
       retries: 3
